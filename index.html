@@ -248,7 +248,6 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data.name) document.getElementById('scTitle').textContent = data.name;
-        if (data.desc && data.desc.trim()) document.getElementById('scDesc').textContent = data.desc.trim();
         if (Array.isArray(data.tiers)) {
           document.getElementById('scTierCount').textContent = data.tiers.length;
           const totalItems = data.tiers.reduce((s, t) => s + (Array.isArray(t.items) ? t.items.length : 0), 0);

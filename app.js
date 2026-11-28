@@ -471,12 +471,11 @@ const liveSlides = () => {
 // Timer otomatis untuk memutar gambar slideshow secara BERTAHAP (Staggered & Viewport-Only: 1 gambar per langkah agar tidak pernah lag!)
 let slideshowInterval = null;
 function stepStaggeredSlideshow() {
-    // Jangan jalankan slideshow latar belakang saat ada pop-up modal terbuka atau tab sedang tersembunyi
     if (document.hidden || document.querySelector('.mback')) return;
     const speed = Math.max(1200, Number(state.slideSpeed) || 3700);
     const now = Date.now();
 
-    // Kumpulkan hanya item yang punya >1 slide DAN sedang terlihat di layar (viewport)
+    // Kumpulkan semua item yang punya >1 slide dan sedang tampil di layar
     const candidates = [];
     itemEls.forEach((el, id) => {
         const frames = getFrames(id);
@@ -485,20 +484,30 @@ function stepStaggeredSlideshow() {
             if (badge) badge.hidden = true;
             return;
         }
-        // Lewati jika baris tier sedang dilipat atau tidak tampil di layar
-        if (!el.offsetParent) return;
+        const tierRow = el.closest('.tier');
+        if (tierRow && tierRow.classList.contains('collapsed')) return;
+        const dockEl = el.closest('#dock');
+        if (dockEl && dockEl.classList.contains('closed')) return;
         const r = el.getBoundingClientRect();
-        if (r.bottom < -40 || r.top > innerHeight + 40) return;
+        if (r.width === 0 || r.height === 0 || r.bottom < -40 || r.top > innerHeight + 40) return;
         candidates.push({ el, id, frames, badge });
     });
 
     if (!candidates.length) return;
 
-    // Pilih 1 item berikutnya yang sudah waktunya berganti slide (bergiliran satu per satu)
+    // Inisialisasi waktu awal secara bertahap (staggered) HANYA SEKALI untuk tiap item baru agar langsung jalan
+    candidates.forEach((item, idx) => {
+        if (!slideLastStep.has(item.id)) {
+            const staggerOffset = Math.round((idx * speed) / Math.max(1, candidates.length));
+            slideLastStep.set(item.id, now - speed + staggerOffset);
+        }
+    });
+
+    // Pilih maksimal 1 item yang sudah jatuh tempo untuk berganti slide di tick ini
     for (let k = 0; k < candidates.length; k++) {
         const idx = (slideRoundRobin + k) % candidates.length;
         const item = candidates[idx];
-        const last = slideLastStep.get(item.id) || (now - ((idx * speed) / candidates.length));
+        const last = slideLastStep.get(item.id) || 0;
         if (now - last >= speed) {
             slideRoundRobin = (idx + 1) % candidates.length;
             slideLastStep.set(item.id, now);
@@ -518,14 +527,14 @@ function stepStaggeredSlideshow() {
                 item.badge.hidden = false;
                 item.badge.textContent = `${nextIdx + 1}/${item.frames.length}`;
             }
-            break; // Hanya 1 gambar yang berganti di tick ini agar 100% mulus tanpa spike!
+            break;
         }
     }
 }
 function restartSlideshowTimer() {
     clearInterval(slideshowInterval);
-    // Cek tiap 240ms untuk menggilir pergantian slide satu per satu secara bertahap
-    slideshowInterval = setInterval(stepStaggeredSlideshow, 240);
+    slideLastStep.clear();
+    slideshowInterval = setInterval(stepStaggeredSlideshow, 220);
 }
 restartSlideshowTimer();
 
@@ -2048,6 +2057,20 @@ function openDetail(id) {
             if (activeTh && activeTh.scrollIntoView) {
                 activeTh.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }
+        } else {
+            // Slot tetap dengan tinggi konsisten meskipun hanya 1 gambar, supaya ukuran .dimg & posisi arrow ‹ › tidak pernah bergeser!
+            const slot = mk('div', 'slides-empty-slot');
+            const th = mk('div', 'slide-thumb active');
+            th.style.cursor = 'default';
+            const tImg = mk('img');
+            tImg.src = state.images[activeFid].url;
+            applyImgCrop(tImg, activeFid);
+            th.append(tImg, mk('span', 's-num', '1'));
+            const msg = mk('span', '', viewOnly
+                ? 'Item ini berisi 1 gambar tunggal.'
+                : '1 gambar tunggal · Klik "+ Tambah Foto Slideshow" untuk menambahkan slide ke item ini.');
+            slot.append(th, msg);
+            mediaBar.appendChild(slot);
         }
     }
 
@@ -3059,6 +3082,7 @@ tiersBox.addEventListener('drop', e => {
 });
 
 function applyViewOnlyUI() {
+    document.body.classList.toggle('view-only', viewOnly);
     document.getElementById('viewOnlyBanner').hidden = !viewOnly;
     document.getElementById('voTitle').textContent = viewOnly ? `“${viewOnlyName}”` : '';
     document.getElementById('listsBar').hidden = viewOnly;
@@ -3070,11 +3094,18 @@ function applyViewOnlyUI() {
     document.getElementById('btnExport').hidden = viewOnly;
     document.getElementById('btnImport').hidden = viewOnly;
     document.getElementById('btnAddPoolFiles').hidden = viewOnly;
+    document.getElementById('backupInfo').hidden = viewOnly;
+    document.getElementById('status').hidden = viewOnly;
+    document.getElementById('usage').hidden = viewOnly;
     const descPanel = document.getElementById('descPanel');
     const descEl = document.getElementById('listDesc');
     const descTb = document.getElementById('descToolbar');
+    const descHint = document.getElementById('descHint');
+    const descGripEl = document.getElementById('descGrip');
     descEl.contentEditable = viewOnly ? 'false' : 'true';
     descTb.hidden = viewOnly;
+    if (descHint) descHint.textContent = viewOnly ? 'Klik untuk lipat / buka catatan' : 'Klik untuk lipat / buka · tarik garis bawah untuk perbesar';
+    if (descGripEl) descGripEl.hidden = viewOnly;
     descPanel.hidden = viewOnly && !getDescPlainText();
 }
 
