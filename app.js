@@ -116,7 +116,7 @@ state.props = {};          // id utama -> [{ t, v }]
 state.savedValues = [];    // daftar isi (value) properti yang sengaja disimpan user untuk autocomplete
 state.crops = {};          // id gambar (utama atau slide) -> { x: 0..100, y: 0..100, z: 1..3 }
 state.slides = {};         // id utama -> [idSlide2, idSlide3, ...] (tetap dihitung 1 item & 1 properti)
-state.slideSpeed = 3700;   // durasi per slide (ms)
+state.slideSpeed = 8500;   // durasi per slide (ms) — default 8.5 detik agar tenang & tidak bikin pusing
 state.fit = 'cover';       // 'cover' | 'contain'
 state.ratio = '1:1';       // '1:1' | '3:4' | '16:9'
 state.size = 88;           // 68 | 88 | 112 | 140
@@ -366,10 +366,10 @@ function openViewSettings() {
     ], !!state.showLabels, val => { state.showLabels = val; applyFit(); render(); saveSoon(); });
 
     makeSegGroup('Kecepatan slideshow (jika 1 item berisi banyak gambar)', [
-        [1800, 'Cepat (1.8d)'],
-        [3700, 'Normal (3.7d)'],
-        [5300, 'Santai (5.3d)']
-    ], state.slideSpeed || 3700, val => { state.slideSpeed = val; restartSlideshowTimer(); saveSoon(); });
+        [5000, 'Cepat (5d)'],
+        [8500, 'Normal (8.5d)'],
+        [14000, 'Santai (14d)']
+    ], state.slideSpeed || 8500, val => { state.slideSpeed = val; restartSlideshowTimer(); saveSoon(); });
 
     makeSegGroup('Info ukuran file (KB/MB) saat hover gambar', [
         [false, 'Sembunyikan'],
@@ -499,16 +499,16 @@ async function transitionTileSlide(el, nextFid, nextIdx, totalFrames) {
         badge.textContent = `${nextIdx + 1}/${totalFrames}`;
     }
 
-    // Jalankan animasi cross-dissolve lembut (0.62s)
+    // Jalankan animasi cross-dissolve lambat & lembut (2.2 detik murni opacity)
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
             ghost.classList.add('fade-out');
         });
     });
-    setTimeout(() => ghost.remove(), 650);
+    setTimeout(() => ghost.remove(), 2280);
 }
 
-// Timer otomatis untuk memutar gambar slideshow secara WAVY (Gelombang mengalir dari atas-kiri ke bawah-kanan!)
+// Timer otomatis untuk memutar gambar slideshow secara WAVY HORIZONTAL (Barengan dari kiri ke kanan di setiap barisnya!)
 let slideshowInterval = null;
 let waveTimers = [];
 function clearWaveTimers() {
@@ -522,6 +522,7 @@ function triggerSlideshowWave() {
 
     // Kumpulkan semua item yang punya >1 slide dan sedang tampil di layar (viewport)
     const candidates = [];
+    let minLeft = Infinity, maxLeft = -Infinity;
     itemEls.forEach((el, id) => {
         const frames = getFrames(id);
         const badge = el.querySelector('.slide-badge');
@@ -535,22 +536,20 @@ function triggerSlideshowWave() {
         if (dockEl && dockEl.classList.contains('closed')) return;
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0 || r.bottom < -40 || r.top > innerHeight + 40) return;
-        candidates.push({ el, id, frames, top: r.top, left: r.left });
+        if (r.left < minLeft) minLeft = r.left;
+        if (r.left > maxLeft) maxLeft = r.left;
+        candidates.push({ el, id, frames, left: r.left });
     });
 
     if (!candidates.length) return;
 
-    // Urutkan berdasarkan posisi visual (atas ke bawah, kiri ke kanan) untuk efek gelombang (wavy)
-    candidates.sort((a, b) => (Math.abs(a.top - b.top) > 24 ? a.top - b.top : a.left - b.left));
+    // Sapuan gelombang horizontal dari KIRI ke KANAN secara bersamaan di semua baris (durasi sapuan ~1.5 detik)
+    const spanX = Math.max(1, maxLeft - minLeft);
+    const WAVE_SWEEP_MS = 1500;
 
-    // Jeda antar item dalam gelombang: mengalir lembut (~95ms - 140ms per item, total sapuan gelombang maks ~1.6 detik)
-    const speed = Math.max(1800, Number(state.slideSpeed) || 3700);
-    const maxWaveSpan = Math.min(1600, Math.round(speed * 0.55));
-    const stepDelay = candidates.length > 1
-        ? Math.max(65, Math.min(140, Math.round(maxWaveSpan / (candidates.length - 1))))
-        : 0;
-
-    candidates.forEach((item, idx) => {
+    candidates.forEach(item => {
+        const ratioX = spanX > 20 ? (item.left - minLeft) / spanX : 0;
+        const delay = Math.round(ratioX * WAVE_SWEEP_MS);
         const timer = setTimeout(() => {
             if (document.hidden || document.querySelector('.mback')) return;
             const curFrames = getFrames(item.id);
@@ -558,7 +557,7 @@ function triggerSlideshowWave() {
             const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % curFrames.length;
             slideCursors.set(item.id, nextIdx);
             transitionTileSlide(item.el, curFrames[nextIdx], nextIdx, curFrames.length);
-        }, idx * stepDelay);
+        }, delay);
         waveTimers.push(timer);
     });
 }
@@ -566,7 +565,7 @@ function triggerSlideshowWave() {
 function restartSlideshowTimer() {
     clearInterval(slideshowInterval);
     clearWaveTimers();
-    const speed = Math.max(1800, Number(state.slideSpeed) || 3700);
+    const speed = Math.max(5000, Number(state.slideSpeed) || 8500);
     slideshowInterval = setInterval(triggerSlideshowWave, speed);
 }
 restartSlideshowTimer();
@@ -718,7 +717,7 @@ async function parseAndCleanTierlistJSON(data) {
     const ratio = ['1:1', '3:4', '16:9'].includes(data.ratio) ? data.ratio : '1:1';
     const size = [68, 88, 112, 140].includes(Number(data.size)) ? Number(data.size) : 88;
     const showLabels = data.showLabels !== undefined ? !!data.showLabels : true;
-    const slideSpeed = [1800, 3700, 5300].includes(Number(data.slideSpeed)) ? Number(data.slideSpeed) : 3700;
+    const slideSpeed = [5000, 8500, 14000].includes(Number(data.slideSpeed)) ? Number(data.slideSpeed) : 8500;
     const props = {};
     Object.entries(data.props || {}).forEach(([oldId, list]) => {
         if (blobs.has(oldId)) {
@@ -3326,7 +3325,7 @@ async function createList(name) {
     const id = 'l' + crypto.randomUUID().slice(0, 8);
     await run('lists', 'readwrite', s => s.put({
         id, name, tiers: defaultTiers(), pool: [], fit: 'cover',
-        ratio: '1:1', size: 88, showLabels: true, showLabelsV2: true, slideSpeed: 3700,
+        ratio: '1:1', size: 88, showLabels: true, showLabelsV2: true, slideSpeed: 8500,
         props: {}, savedValues: [], crops: {}, slides: {}, desc: '', exportedAt: 0, updatedAt: 0
     }));
     lists.push({ id, name });
@@ -3375,7 +3374,7 @@ async function loadList(id) {
     state.size = [68, 88, 112, 140].includes(Number(rec.size)) ? Number(rec.size) : 88;
     // Default baru: aktifkan "Tampilkan jika diisi" secara bawaan, kecuali user memang mematikannya setelah upgrade v2
     state.showLabels = rec.showLabelsV2 ? !!rec.showLabels : true;
-    state.slideSpeed = [1800, 3700, 5300].includes(Number(rec.slideSpeed)) ? Number(rec.slideSpeed) : 3700;
+    state.slideSpeed = [5000, 8500, 14000].includes(Number(rec.slideSpeed)) ? Number(rec.slideSpeed) : 8500;
     restartSlideshowTimer();
     dirty = false;
     setRichDescContent(state.desc);

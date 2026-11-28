@@ -780,19 +780,18 @@ h1 a {
   pointer-events: none;
 }
 
-/* Ghost overlay untuk transisi cross-dissolve slideshow yang super halus (tanpa kedip gelap) */
+/* Ghost overlay untuk transisi cross-dissolve slideshow yang lambat & super halus (2.2 detik, murni opacity tanpa zoom agar tidak pusing) */
 .item img.slide-ghost {
   position: absolute;
   inset: 0;
   z-index: 1;
   opacity: 1;
-  transform: scale(1);
-  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 2.2s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: opacity;
 }
 
 .item img.slide-ghost.fade-out {
   opacity: 0;
-  transform: scale(1.04);
 }
 
 /* Highlight hover gambar yang terasa hidup & glow biru */
