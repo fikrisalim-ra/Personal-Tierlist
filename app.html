@@ -7,8 +7,8 @@
   <title>Personal Tierlist</title>
   <meta name="theme-color" content="#070b14">
   <link rel="icon" type="image/png" href="Personal%20Tierlist%20favicon-02.png">
-  <link rel="stylesheet" href="theme.css?v=12">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="theme.css?v=13">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 
 <body>
@@ -22,7 +22,11 @@
 
     <div id="viewOnlyBanner" class="vo-banner" hidden>
       <span class="vo-badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
         <span>VIEW ONLY MODE</span>
       </span>
       <span id="voTitle" class="vo-title"></span>
@@ -37,8 +41,12 @@
       <button id="btnDeleteList" type="button">Hapus</button>
     </div>
 
-    <input id="search" type="search" placeholder="Cari properti…  (Ctrl+K)" autocomplete="off">
-    <span id="searchInfo"></span>
+    <div class="search-group">
+      <input id="search" type="search" placeholder="Cari properti…  (Ctrl+K)" autocomplete="off">
+      <button id="btnFilterEmpty" type="button" class="filter-empty-btn"
+        title="Sorot gambar yang belum memiliki properti sama sekali">∅ Belum diisi</button>
+      <span id="searchInfo"></span>
+    </div>
 
     <div class="tier-nav-btns">
       <button id="btnAddTierTop" type="button" title="Tambah baris tier baru">+ Tier</button>
@@ -48,6 +56,8 @@
 
     <span id="backupInfo"></span>
     <span id="status"></span>
+    <button id="btnStatsBadge" type="button" class="stats-badge-btn"
+      title="Klik untuk melihat statistik &amp; informasi detail tierlist"></button>
     <span id="usage"></span>
 
     <div class="actions">
@@ -62,8 +72,39 @@
     </div>
   </header>
 
-  <textarea id="listDesc" rows="1" maxlength="2000"
-    placeholder="Deskripsi tierlist (opsional): tulis catatan, aturan penilaian, atau apa saja…"></textarea>
+  <section id="descPanel" class="desc-panel">
+    <div class="desc-head">
+      <button id="descToggle" type="button" class="desc-bar">
+        <span class="dt">Deskripsi &amp; Catatan Tierlist</span>
+        <span id="descHint" class="desc-hint">Klik untuk lipat / buka · tarik garis bawah untuk perbesar</span>
+        <span class="chev" id="descChev">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+      <div id="descToolbar" class="desc-toolbar" role="toolbar" aria-label="Format teks deskripsi">
+        <button type="button" data-cmd="formatBlock" data-val="H1" title="Heading 1 (Judul Besar)">H1</button>
+        <button type="button" data-cmd="formatBlock" data-val="H2" title="Heading 2 (Sub-judul)">H2</button>
+        <button type="button" data-cmd="formatBlock" data-val="P" title="Paragraf Biasa">Teks</button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="bold" title="Tebal (Ctrl+B)"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="Miring (Ctrl+I)"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><u>U</u></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="insertUnorderedList" title="Daftar Poin (Bullet List)">• List</button>
+        <button type="button" data-cmd="insertOrderedList" title="Daftar Angka (Numbered List)">1. List</button>
+        <button type="button" data-cmd="insertHorizontalRule" title="Garis Pemisah">— Garis</button>
+      </div>
+    </div>
+    <div id="descBody" class="desc-body">
+      <div id="listDesc" class="rich-desc" contenteditable="true" spellcheck="false"
+        data-placeholder="Deskripsi tierlist (opsional): tulis catatan dokumentasi, aturan penilaian, atau penjelasan di sini… (Bisa pakai Bold, Heading H1/H2, dan List)">
+      </div>
+    </div>
+    <div id="descGrip" title="Tarik untuk memperluas / mengubah tinggi kotak deskripsi"><span></span></div>
+  </section>
 
   <div id="tiers"></div>
 
@@ -77,7 +118,8 @@
       <button class="dock-bar" id="dockToggle" type="button">
         <span class="dt">Inventaris gambar</span>
         <span id="dockCount"></span>
-        <span class="dock-tip">Klik gambar untuk detail / crop / slideshow · Tahan Shift saat drop ke gambar lain untuk gabung slideshow</span>
+        <span class="dock-tip">Klik gambar untuk detail / crop / slideshow · Tahan Shift saat drop ke gambar lain untuk
+          gabung slideshow</span>
         <span class="chev" id="dockChev">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
             stroke-linecap="round" stroke-linejoin="round">
@@ -85,7 +127,8 @@
           </svg>
         </span>
       </button>
-      <button id="btnAddPoolFiles" type="button" class="dock-add-btn" title="Pilih gambar dari komputer (alternatif selain drag &amp; drop)">+ Pilih gambar</button>
+      <button id="btnAddPoolFiles" type="button" class="dock-add-btn"
+        title="Pilih gambar dari komputer (alternatif selain drag &amp; drop)">+ Pilih gambar</button>
       <input type="file" id="poolFileInput" accept="image/*" multiple hidden>
     </div>
     <div class="dock-body" id="dockBody">
@@ -93,7 +136,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 
 </html>

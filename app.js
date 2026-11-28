@@ -120,13 +120,16 @@ state.slideSpeed = 3700;   // durasi per slide (ms)
 state.fit = 'cover';       // 'cover' | 'contain'
 state.ratio = '1:1';       // '1:1' | '3:4' | '16:9'
 state.size = 88;           // 68 | 88 | 112 | 140
-state.showLabels = false;
+state.showLabels = true;   // default: tampilkan label teks di bawah gambar jika diisi
+state.showHoverSize = false; // opsional: tampilkan ukuran file (KB/MB) saat hover gambar
 let dragId = null;
 let dragTierId = null;
 let lastDroppedId = null;
 
-// Status frame aktif untuk tiap item yang punya slideshow
+// Status frame aktif & waktu terakhir berganti untuk tiap item yang punya slideshow
 const slideCursors = new Map(); // primaryId -> index frame saat ini
+const slideLastStep = new Map(); // primaryId -> timestamp terakhir ganti slide
+let slideRoundRobin = 0;
 
 // ---------- Auto-Scroll Saat Drag Gambar atau Tier (Responsif seperti versi awal, tanpa mental ke bawah dari inventaris) ----------
 let dragActive = false;
@@ -368,10 +371,25 @@ function openViewSettings() {
         [5300, 'Santai (5.3d)']
     ], state.slideSpeed || 3700, val => { state.slideSpeed = val; restartSlideshowTimer(); saveSoon(); });
 
+    makeSegGroup('Info ukuran file (KB/MB) saat hover gambar', [
+        [false, 'Sembunyikan'],
+        [true, 'Tampilkan']
+    ], !!state.showHoverSize, val => {
+        state.showHoverSize = val;
+        try { localStorage.setItem('tierlist-hover-size', val ? '1' : '0'); } catch (e) { /* tidak masalah */ }
+    });
+
     const btns = mk('div', 'mbtns');
+    btns.style.justifyContent = 'space-between';
+    const statsB = mk('button', '', '📊 Informasi & Statistik Detail…');
+    statsB.type = 'button';
+    statsB.addEventListener('click', () => {
+        close();
+        setTimeout(openStatsModal, 170);
+    });
     const okB = mk('button', 'primary', 'Selesai');
     okB.type = 'button';
-    btns.appendChild(okB);
+    btns.append(statsB, okB);
 
     box.append(inner, btns);
     back.appendChild(box);
@@ -450,9 +468,16 @@ const liveSlides = () => {
     return out;
 };
 
-// Timer otomatis untuk memutar gambar slideshow di board
+// Timer otomatis untuk memutar gambar slideshow secara BERTAHAP (Staggered & Viewport-Only: 1 gambar per langkah agar tidak pernah lag!)
 let slideshowInterval = null;
-function stepAllSlideshows() {
+function stepStaggeredSlideshow() {
+    // Jangan jalankan slideshow latar belakang saat ada pop-up modal terbuka atau tab sedang tersembunyi
+    if (document.hidden || document.querySelector('.mback')) return;
+    const speed = Math.max(1200, Number(state.slideSpeed) || 3700);
+    const now = Date.now();
+
+    // Kumpulkan hanya item yang punya >1 slide DAN sedang terlihat di layar (viewport)
+    const candidates = [];
     itemEls.forEach((el, id) => {
         const frames = getFrames(id);
         const badge = el.querySelector('.slide-badge');
@@ -460,27 +485,47 @@ function stepAllSlideshows() {
             if (badge) badge.hidden = true;
             return;
         }
-        const nextIdx = ((slideCursors.get(id) || 0) + 1) % frames.length;
-        slideCursors.set(id, nextIdx);
-        const fid = frames[nextIdx];
-        const img = el.querySelector('img');
-        if (img && state.images[fid]) {
-            img.classList.add('slide-fade');
-            setTimeout(() => {
-                img.src = state.images[fid].url;
-                applyImgCrop(img, fid);
-                img.classList.remove('slide-fade');
-            }, 90);
-        }
-        if (badge) {
-            badge.hidden = false;
-            badge.textContent = `${nextIdx + 1}/${frames.length}`;
-        }
+        // Lewati jika baris tier sedang dilipat atau tidak tampil di layar
+        if (!el.offsetParent) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -40 || r.top > innerHeight + 40) return;
+        candidates.push({ el, id, frames, badge });
     });
+
+    if (!candidates.length) return;
+
+    // Pilih 1 item berikutnya yang sudah waktunya berganti slide (bergiliran satu per satu)
+    for (let k = 0; k < candidates.length; k++) {
+        const idx = (slideRoundRobin + k) % candidates.length;
+        const item = candidates[idx];
+        const last = slideLastStep.get(item.id) || (now - ((idx * speed) / candidates.length));
+        if (now - last >= speed) {
+            slideRoundRobin = (idx + 1) % candidates.length;
+            slideLastStep.set(item.id, now);
+            const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % item.frames.length;
+            slideCursors.set(item.id, nextIdx);
+            const fid = item.frames[nextIdx];
+            const img = item.el.querySelector('img');
+            if (img && state.images[fid]) {
+                img.classList.add('slide-fade');
+                setTimeout(() => {
+                    img.src = state.images[fid].url;
+                    applyImgCrop(img, fid);
+                    img.classList.remove('slide-fade');
+                }, 85);
+            }
+            if (item.badge) {
+                item.badge.hidden = false;
+                item.badge.textContent = `${nextIdx + 1}/${item.frames.length}`;
+            }
+            break; // Hanya 1 gambar yang berganti di tick ini agar 100% mulus tanpa spike!
+        }
+    }
 }
 function restartSlideshowTimer() {
     clearInterval(slideshowInterval);
-    slideshowInterval = setInterval(stepAllSlideshows, Math.max(1000, Number(state.slideSpeed) || 3700));
+    // Cek tiap 240ms untuk menggilir pergantian slide satu per satu secara bertahap
+    slideshowInterval = setInterval(stepStaggeredSlideshow, 240);
 }
 restartSlideshowTimer();
 
@@ -508,6 +553,7 @@ async function saveNow() {
             ratio: state.ratio,
             size: state.size,
             showLabels: state.showLabels,
+            showLabelsV2: true,
             slideSpeed: state.slideSpeed,
             props: liveProps(),
             savedValues: cleanSavedValues(state.savedValues),
@@ -519,6 +565,7 @@ async function saveNow() {
         }));
         statusEl.textContent = 'Tersimpan';
         showUsage();
+        renderStatsBadge();
         renderBackupInfo();
     } catch (err) {
         console.error(err);
@@ -628,7 +675,7 @@ async function parseAndCleanTierlistJSON(data) {
     const fit = data.fit === 'contain' ? 'contain' : 'cover';
     const ratio = ['1:1', '3:4', '16:9'].includes(data.ratio) ? data.ratio : '1:1';
     const size = [68, 88, 112, 140].includes(Number(data.size)) ? Number(data.size) : 88;
-    const showLabels = !!data.showLabels;
+    const showLabels = data.showLabels !== undefined ? !!data.showLabels : true;
     const slideSpeed = [1800, 3700, 5300].includes(Number(data.slideSpeed)) ? Number(data.slideSpeed) : 3700;
     const props = {};
     Object.entries(data.props || {}).forEach(([oldId, list]) => {
@@ -645,7 +692,7 @@ async function parseAndCleanTierlistJSON(data) {
 
     return {
         name: String(data.name || 'Tierlist').slice(0, 60),
-        desc: String(data.desc || '').slice(0, 2000),
+        desc: String(data.desc || '').slice(0, 12000),
         tiers,
         pool,
         fit,
@@ -717,10 +764,35 @@ async function importJSON(file) {
 
 document.getElementById('btnFit').addEventListener('click', openViewSettings);
 const searchEl = document.getElementById('search');
-searchEl.addEventListener('input', () => { searchQ = searchEl.value.trim().toLowerCase(); hitCursor = -1; applySearch(); });
+let filterEmptyProps = false;
+const btnFilterEmpty = document.getElementById('btnFilterEmpty');
+
+btnFilterEmpty.addEventListener('click', () => {
+    filterEmptyProps = !filterEmptyProps;
+    btnFilterEmpty.classList.toggle('active', filterEmptyProps);
+    hitCursor = -1;
+    applySearch();
+});
+
+searchEl.addEventListener('input', () => {
+    searchQ = searchEl.value.trim().toLowerCase();
+    if (searchQ && filterEmptyProps) {
+        filterEmptyProps = false;
+        btnFilterEmpty.classList.remove('active');
+    }
+    hitCursor = -1;
+    applySearch();
+});
 searchEl.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); jumpNext(); }
-    else if (e.key === 'Escape') { searchEl.value = ''; searchQ = ''; applySearch(); searchEl.blur(); }
+    else if (e.key === 'Escape') {
+        searchEl.value = '';
+        searchQ = '';
+        filterEmptyProps = false;
+        btnFilterEmpty.classList.remove('active');
+        applySearch();
+        searchEl.blur();
+    }
 });
 document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchEl.focus(); searchEl.select(); }
@@ -1327,7 +1399,47 @@ function moveTip(e) {
     tip.style.left = Math.max(8, x) + 'px';
     tip.style.top = Math.max(8, y) + 'px';
 }
-function showTip(id, e) { showTipFor(state.props[id], e); }
+function fmtBytes(bytes) {
+    if (!bytes) return '0 KB';
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+function getItemSizeMeta(primaryId) {
+    const frames = getFrames(primaryId);
+    let totalBytes = 0;
+    frames.forEach(fid => {
+        const b = state.images[fid] && state.images[fid].blob;
+        if (b) totalBytes += b.size || 0;
+    });
+    const curFid = activeFrameId(primaryId);
+    const curBlob = state.images[curFid] && state.images[curFid].blob;
+    const fmt = curBlob && curBlob.type ? curBlob.type.replace('image/', '').toUpperCase() : 'IMG';
+    if (frames.length > 1) {
+        return `${fmtBytes(totalBytes)} (${frames.length} slide · ${fmt})`;
+    }
+    return `${fmtBytes(totalBytes)} · ${fmt}`;
+}
+function showTip(id, e) {
+    const list = state.props[id];
+    const hasList = !!(list && list.length);
+    if (!hasList && !state.showHoverSize) return;
+    tip.replaceChildren();
+    const inner = mk('div', 'tip-inner');
+    if (hasList) {
+        list.forEach(p => {
+            if (p.t) inner.appendChild(mk('div', 'k', p.t));
+            inner.appendChild(mk('div', 'v', p.v));
+        });
+    }
+    if (state.showHoverSize) {
+        const meta = mk('div', 'tip-meta');
+        meta.append(mk('span', '', 'Ukuran file'), mk('strong', '', getItemSizeMeta(id)));
+        inner.appendChild(meta);
+    }
+    tip.appendChild(inner);
+    tip.style.display = 'block';
+    moveTip(e);
+}
 function showTipForTier(tier, e) {
     if (!tier || !tierHasInfo(tier)) return;
     tip.replaceChildren();
@@ -1438,7 +1550,7 @@ function buildLivePropsEditor(initialList, onChange) {
                 const chip = mk('button', 'ac-chip' + (idx === 0 ? ' first' : ''));
                 chip.type = 'button';
                 chip.appendChild(mk('span', '', m));
-                if (idx === 0) chip.appendChild(mk('span', 'ac-kbd', 'Tab / Enter'));
+                if (idx === 0) chip.appendChild(mk('span', 'ac-kbd', 'Tab'));
                 chip.addEventListener('mousedown', e => {
                     e.preventDefault();
                     applyMatch(m);
@@ -1461,8 +1573,9 @@ function buildLivePropsEditor(initialList, onChange) {
             setTimeout(() => { acBar.hidden = true; currentMatches = []; }, 120);
         });
         field.addEventListener('keydown', e => {
+            // Autocomplete HANYA dengan tombol Tab!
             if (!acBar.hidden && currentMatches.length > 0) {
-                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) {
+                if (e.key === 'Tab') {
                     e.preventDefault();
                     e.stopPropagation();
                     applyMatch(currentMatches[0]);
@@ -1475,10 +1588,12 @@ function buildLivePropsEditor(initialList, onChange) {
                     return;
                 }
             }
-            // Jika tidak sedang memilih autocomplete, tekan Enter (tanpa Shift) = selesai mengetik!
+            // Tombol Enter (tanpa Shift) = langsung selesai mengetik (bukan autocomplete)
             if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
                 e.stopPropagation();
+                acBar.hidden = true;
+                currentMatches = [];
                 if (onFinishEnter) onFinishEnter();
             }
         });
@@ -1506,7 +1621,7 @@ function buildLivePropsEditor(initialList, onChange) {
 
         t.type = 'text';
         t.value = p.t;
-        t.placeholder = 'Judul (ketik & tekan Tab/Enter)…';
+        t.placeholder = 'Judul (ketik & tekan Tab untuk auto)…';
         t.maxLength = 60;
 
         v.value = p.v;
@@ -1620,9 +1735,13 @@ function openDetail(id) {
     const img = mk('img');
     const prev = mk('button', 'dnav prev', '‹');
     const next = mk('button', 'dnav next', '›');
+    const slidePill = mk('div', 'dslide-pill');
+    slidePill.hidden = true;
     prev.type = 'button';
     next.type = 'button';
-    wrap.append(img, prev, next);
+    prev.title = 'Sebelumnya (lewati slide dulu · Shift+Klik untuk langsung pindah karakter)';
+    next.title = 'Berikutnya (lewati slide dulu · Shift+Klik untuk langsung pindah karakter)';
+    wrap.append(img, prev, next, slidePill);
 
     const mediaBar = mk('div', 'dmedia-bar');
     const slideFileInput = mk('input');
@@ -1669,6 +1788,7 @@ function openDetail(id) {
             img.style.display = 'none';
             prev.hidden = true;
             next.hidden = true;
+            slidePill.hidden = true;
 
             const stage = mk('div', 'crop-stage');
             const { w: tw, h: th } = getTileDimensions(210, state.ratio);
@@ -1759,11 +1879,18 @@ function openDetail(id) {
             wrap.appendChild(stage);
         } else {
             img.style.display = 'block';
-            prev.hidden = order.length <= 1;
-            next.hidden = order.length <= 1;
+            const canNav = order.length > 1 || frames.length > 1;
+            prev.hidden = !canNav;
+            next.hidden = !canNav;
             img.src = state.images[activeFid].url;
             img.style.objectPosition = '';
             img.style.transform = '';
+            if (frames.length > 1) {
+                slidePill.hidden = false;
+                slidePill.textContent = `Slide ${curFrameIdx + 1} / ${frames.length}`;
+            } else {
+                slidePill.hidden = true;
+            }
         }
 
         // Render Baris Toolbar Bawah Gambar (Crop + Slideshow Multi-Gambar)
@@ -1792,11 +1919,46 @@ function openDetail(id) {
         }
         mediaBar.appendChild(topRow);
 
-        // Strip Thumbnail jika ada >1 gambar di item ini (atau sedang memilih frame)
+        // Strip Thumbnail jika ada >1 gambar di item ini (bisa di-drag untuk mengubah urutan slide!)
         if (frames.length > 1) {
             const strip = mk('div', 'slides-strip');
+            let dragSlideIdx = null;
+
+            function reorderSlideFrames(fromIdx, toIdx) {
+                if (fromIdx == null || toIdx == null || fromIdx === toIdx) return;
+                ensureUndoOnce();
+                const nextFrames = [...frames];
+                const [movedFid] = nextFrames.splice(fromIdx, 1);
+                nextFrames.splice(toIdx, 0, movedFid);
+
+                const newPrimary = nextFrames[0];
+                const newRest = nextFrames.slice(1);
+
+                if (newPrimary !== curPrimaryId) {
+                    const tOwner = state.tiers.find(t => t.items.includes(curPrimaryId));
+                    const listArr = tOwner ? tOwner.items : state.pool;
+                    const pos = listArr.indexOf(curPrimaryId);
+                    if (pos !== -1) listArr[pos] = newPrimary;
+                    if (state.props[curPrimaryId]) {
+                        state.props[newPrimary] = state.props[curPrimaryId];
+                        delete state.props[curPrimaryId];
+                    }
+                    delete state.slides[curPrimaryId];
+                    if (newRest.length) state.slides[newPrimary] = newRest;
+                    order = getOrder();
+                    i = Math.max(0, order.indexOf(newPrimary));
+                } else {
+                    state.slides[curPrimaryId] = newRest;
+                }
+                curFrameIdx = toIdx;
+                afterChange();
+                show(false);
+            }
+
             frames.forEach((fid, idx) => {
                 const th = mk('div', 'slide-thumb' + (idx === curFrameIdx ? ' active' : ''));
+                th.draggable = !viewOnly;
+                th.title = viewOnly ? `Slide ${idx + 1}` : `Slide ${idx + 1} (Klik untuk lihat · Seret untuk ubah urutan)`;
                 const tImg = mk('img');
                 tImg.src = state.images[fid].url;
                 applyImgCrop(tImg, fid);
@@ -1804,6 +1966,34 @@ function openDetail(id) {
                 th.append(tImg, num);
 
                 if (!viewOnly) {
+                    th.addEventListener('dragstart', e => {
+                        dragSlideIdx = idx;
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(idx));
+                        setTimeout(() => th.classList.add('dragging'));
+                    });
+                    th.addEventListener('dragend', () => {
+                        dragSlideIdx = null;
+                        th.classList.remove('dragging');
+                        strip.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target'));
+                    });
+                    th.addEventListener('dragover', e => {
+                        if (dragSlideIdx == null || dragSlideIdx === idx) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        th.classList.add('drop-target');
+                    });
+                    th.addEventListener('dragleave', () => th.classList.remove('drop-target'));
+                    th.addEventListener('drop', e => {
+                        th.classList.remove('drop-target');
+                        if (dragSlideIdx == null || dragSlideIdx === idx) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const from = dragSlideIdx;
+                        dragSlideIdx = null;
+                        reorderSlideFrames(from, idx);
+                    });
+
                     const delB = mk('button', 's-del', '×');
                     delB.type = 'button';
                     delB.title = 'Keluarkan gambar ini dari slideshow (dikembalikan ke inventaris)';
@@ -1811,7 +2001,6 @@ function openDetail(id) {
                         e.stopPropagation();
                         ensureUndoOnce();
                         if (idx === 0) {
-                            // Jika frame utama yang dikeluarkan, promosikan slide berikutnya jadi utama
                             const nextPrimary = frames[1];
                             const restSlides = frames.slice(2);
                             const tOwner = state.tiers.find(t => t.items.includes(curPrimaryId));
@@ -1855,6 +2044,10 @@ function openDetail(id) {
                 strip.appendChild(th);
             });
             mediaBar.appendChild(strip);
+            const activeTh = strip.querySelector('.slide-thumb.active');
+            if (activeTh && activeTh.scrollIntoView) {
+                activeTh.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
         }
     }
 
@@ -1967,10 +2160,44 @@ function openDetail(id) {
         foot.appendChild(closeBtn);
     }
 
-    const go = step => {
-        if (order.length <= 1) return;
-        curFrameIdx = 0;
+    // Navigasi ‹ / › melewati gambar slideshow dulu baru pindah ke karakter berikutnya (Shift = langsung loncat karakter)
+    const go = (step, skipSlides = false) => {
+        order = getOrder();
+        if (!order.length) return;
+        const curPrimaryId = order[i];
+        const frames = getFrames(curPrimaryId);
+
+        if (!skipSlides && frames.length > 1) {
+            const nextSlide = curFrameIdx + step;
+            if (nextSlide >= 0 && nextSlide < frames.length) {
+                curFrameIdx = nextSlide;
+                img.classList.add('switching');
+                setTimeout(() => {
+                    renderLeftMedia(curPrimaryId);
+                    img.classList.remove('switching');
+                }, 75);
+                const tileEl = itemEls.get(curPrimaryId);
+                if (tileEl) {
+                    const tileImg = tileEl.querySelector('img');
+                    const fid = frames[curFrameIdx];
+                    if (tileImg && state.images[fid]) {
+                        tileImg.src = state.images[fid].url;
+                        applyImgCrop(tileImg, fid);
+                    }
+                }
+                return;
+            }
+        }
+
+        if (order.length <= 1) {
+            curFrameIdx = step > 0 ? 0 : Math.max(0, frames.length - 1);
+            renderLeftMedia(curPrimaryId);
+            return;
+        }
         i = (i + step + order.length) % order.length;
+        const nextPrimaryId = order[i];
+        const nextFrames = getFrames(nextPrimaryId);
+        curFrameIdx = step < 0 && !skipSlides ? Math.max(0, nextFrames.length - 1) : 0;
         show(true);
     };
 
@@ -1994,13 +2221,13 @@ function openDetail(id) {
         } else if (!isTyping && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
             e.preventDefault();
             e.stopPropagation();
-            go(e.key === 'ArrowLeft' ? -1 : 1);
+            go(e.key === 'ArrowLeft' ? -1 : 1, e.shiftKey);
         }
     }
     document.addEventListener('keydown', onKey, true);
     back.addEventListener('mousedown', e => { if (e.target === back) end(); });
-    prev.addEventListener('click', () => go(-1));
-    next.addEventListener('click', () => go(1));
+    prev.addEventListener('click', e => go(-1, e.shiftKey));
+    next.addEventListener('click', e => go(1, e.shiftKey));
     show(false);
 }
 
@@ -2345,9 +2572,14 @@ const pngRowH = t => {
     const rows = Math.max(1, Math.ceil(t.items.length / pngPerRow()));
     return PNG_PAD * 2 + rows * h + (rows - 1) * PNG_GAP;
 };
+function getDescPlainText() {
+    const el = document.getElementById('listDesc');
+    return (el ? el.innerText : state.desc || '').trim();
+}
 function pngHeader(ctx, part) {
     ctx.font = '15px system-ui, sans-serif';
-    const desc = part === 0 && state.desc.trim() ? wrapLines(ctx, state.desc.trim(), PNG_W - 48) : [];
+    const plain = getDescPlainText();
+    const desc = part === 0 && plain ? wrapLines(ctx, plain, PNG_W - 48) : [];
     return { desc, h: 24 + 40 + (desc.length ? desc.length * 22 + 8 : 0) + 14 };
 }
 function planPng() {
@@ -2488,26 +2720,33 @@ async function confirmAndExport() {
     if (await askConfirm('Export tierlist?', `"${curName()}" akan diunduh sebagai ${fileSafe(curName())}.json.`, 'Export')) exportJSON();
 }
 
-// ---------- Pencarian ----------
+// ---------- Pencarian & Filter Gambar Belum Diisi Properti ----------
 let searchQ = '';
 let hitCursor = -1;
-const matchId = id => !!searchQ && (state.props[id] || []).some(p => (p.t + ' ' + p.v).toLowerCase().includes(searchQ));
+const matchId = id => {
+    if (filterEmptyProps) return !hasProps(id);
+    return !!searchQ && (state.props[id] || []).some(p => (p.t + ' ' + p.v).toLowerCase().includes(searchQ));
+};
 function applySearch() {
-    const q = searchQ;
+    const active = filterEmptyProps || !!searchQ;
     itemEls.forEach((el, id) => {
-        const hit = !!q && matchId(id);
+        const hit = active && matchId(id);
         el.classList.toggle('hit', hit);
-        el.classList.toggle('dim', !!q && !hit);
+        el.classList.toggle('dim', active && !hit);
     });
     rowEls.forEach((row, id) => {
         const tier = state.tiers.find(t => t.id === id);
         if (!tier) return;
-        const n = q ? tier.items.filter(matchId).length : 0;
+        const n = active ? tier.items.filter(matchId).length : 0;
         row.classList.toggle('hit', n > 0 && !!tier.collapsed);
-        row.querySelector('.count').textContent = `${tier.items.length} gambar` + (q ? ` · ${n} cocok` : '');
+        row.querySelector('.count').textContent = `${tier.items.length} gambar` + (active ? ` · ${n} ${filterEmptyProps ? 'belum diisi' : 'cocok'}` : '');
     });
-    const total = q ? [...state.pool, ...state.tiers.flatMap(t => t.items)].filter(matchId).length : 0;
-    document.getElementById('searchInfo').textContent = q ? (total ? `${total} cocok` : 'tidak ada yang cocok') : '';
+    const total = active ? [...state.pool, ...state.tiers.flatMap(t => t.items)].filter(matchId).length : 0;
+    if (filterEmptyProps) {
+        document.getElementById('searchInfo').textContent = total ? `${total} belum diisi` : 'semua sudah diisi!';
+    } else {
+        document.getElementById('searchInfo').textContent = searchQ ? (total ? `${total} cocok` : 'tidak ada yang cocok') : '';
+    }
 }
 function jumpNext() {
     const els = [...document.querySelectorAll('.item.hit, .tier.collapsed.hit')];
@@ -2831,13 +3070,147 @@ function applyViewOnlyUI() {
     document.getElementById('btnExport').hidden = viewOnly;
     document.getElementById('btnImport').hidden = viewOnly;
     document.getElementById('btnAddPoolFiles').hidden = viewOnly;
+    const descPanel = document.getElementById('descPanel');
     const descEl = document.getElementById('listDesc');
-    descEl.readOnly = viewOnly;
-    descEl.hidden = viewOnly && !state.desc.trim();
-    descEl.placeholder = viewOnly
-        ? ''
-        : 'Deskripsi tierlist (opsional): tulis catatan, aturan penilaian, atau apa saja…';
+    const descTb = document.getElementById('descToolbar');
+    descEl.contentEditable = viewOnly ? 'false' : 'true';
+    descTb.hidden = viewOnly;
+    descPanel.hidden = viewOnly && !getDescPlainText();
 }
+
+// ---------- Statistik & Informasi Detail Whole Tierlist ----------
+function computeTierlistStats() {
+    const tierItems = state.tiers.flatMap(t => t.items);
+    const poolItems = state.pool;
+    const allItems = [...tierItems, ...poolItems];
+    let totalPhotos = 0;
+    let multiSlideCount = 0;
+    let totalBytes = 0;
+    const itemSizes = [];
+
+    allItems.forEach(pid => {
+        const frames = getFrames(pid);
+        totalPhotos += frames.length;
+        if (frames.length > 1) multiSlideCount++;
+        let bytes = 0;
+        frames.forEach(fid => {
+            const b = state.images[fid] && state.images[fid].blob;
+            if (b) bytes += b.size || 0;
+        });
+        totalBytes += bytes;
+        itemSizes.push({ id: pid, bytes, slides: frames.length });
+    });
+
+    const withProps = allItems.filter(hasProps).length;
+    const withoutProps = allItems.length - withProps;
+    itemSizes.sort((a, b) => b.bytes - a.bytes);
+
+    return {
+        tiersCount: state.tiers.length,
+        totalItems: allItems.length,
+        inTiers: tierItems.length,
+        inPool: poolItems.length,
+        totalPhotos,
+        multiSlideCount,
+        withProps,
+        withoutProps,
+        totalBytes,
+        heavyItems: itemSizes.slice(0, 6),
+    };
+}
+
+function renderStatsBadge() {
+    const btn = document.getElementById('btnStatsBadge');
+    if (!btn) return;
+    const st = computeTierlistStats();
+    if (!st.totalItems) {
+        btn.textContent = `${st.tiersCount} tier · 0 gambar`;
+        return;
+    }
+    const extraFoto = st.totalPhotos > st.totalItems ? ` (${st.totalPhotos} foto)` : '';
+    btn.textContent = `${st.tiersCount} tier · ${st.totalItems} gambar${extraFoto}`;
+}
+
+function openStatsModal() {
+    hideTip();
+    const st = computeTierlistStats();
+    const back = mk('div', 'mback');
+    const box = mk('div', 'modal');
+    box.style.width = 'min(520px, 94vw)';
+    box.appendChild(mk('h3', '', `Statistik & Informasi: ${curName()}`));
+    box.appendChild(mk('p', '', 'Ringkasan isi tierlist, kelengkapan properti, dan ukuran penyimpanan gambar.'));
+
+    const inner = mk('div', 'm-inner');
+    const grid = mk('div', 'stats-grid');
+    function addStat(val, label) {
+        const b = mk('div', 'stat-box');
+        b.append(mk('strong', '', String(val)), mk('span', '', label));
+        grid.appendChild(b);
+    }
+    addStat(`${st.totalItems} item`, `${st.inTiers} di tier · ${st.inPool} di inventaris`);
+    addStat(`${st.totalPhotos} foto`, `${st.multiSlideCount} item punya slideshow`);
+    addStat(`${st.withProps} / ${st.totalItems}`, `Sudah diisi properti (${st.withoutProps} belum diisi)`);
+    addStat(fmtBytes(st.totalBytes), st.totalPhotos ? `Rata-rata ${fmtBytes(Math.round(st.totalBytes / st.totalPhotos))} / foto` : 'Belum ada foto');
+    inner.appendChild(grid);
+
+    if (st.heavyItems.length) {
+        inner.appendChild(mk('span', 'tm-label', 'Gambar / Slideshow Berukuran Paling Besar (Klik untuk buka)'));
+        const hList = mk('div', 'heavy-list');
+        st.heavyItems.forEach(h => {
+            const row = mk('div', 'heavy-item');
+            const im = mk('img');
+            const fid = activeFrameId(h.id);
+            if (state.images[fid]) im.src = state.images[fid].url;
+            const tier = state.tiers.find(t => t.items.includes(h.id));
+            const cap = itemCaptionText(h.id) || (tier ? `Tier ${tier.name}` : 'Inventaris');
+            const info = mk('div', 'heavy-info', cap + (h.slides > 1 ? ` (${h.slides} slide)` : ''));
+            const sz = mk('span', 'heavy-size', fmtBytes(h.bytes));
+            row.append(im, info, sz);
+            row.addEventListener('click', () => {
+                close();
+                setTimeout(() => openDetail(h.id), 170);
+            });
+            hList.appendChild(row);
+        });
+        inner.appendChild(hList);
+    }
+
+    const btns = mk('div', 'mbtns');
+    if (st.withoutProps > 0) {
+        const filterB = mk('button', '', `Sorot ${st.withoutProps} Gambar Belum Diisi`);
+        filterB.type = 'button';
+        filterB.addEventListener('click', () => {
+            filterEmptyProps = true;
+            btnFilterEmpty.classList.add('active');
+            applySearch();
+            close();
+            setTimeout(jumpNext, 180);
+        });
+        btns.appendChild(filterB);
+    }
+    const okB = mk('button', 'primary', 'Tutup');
+    okB.type = 'button';
+    btns.appendChild(okB);
+
+    box.append(inner, btns);
+    back.appendChild(box);
+    document.body.appendChild(back);
+
+    let closed = false;
+    function close() {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        closeModalAnim(back);
+    }
+    function onKey(e) {
+        if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    back.addEventListener('mousedown', e => { if (e.target === back) close(); });
+    okB.addEventListener('click', close);
+}
+document.getElementById('btnStatsBadge').addEventListener('click', openStatsModal);
 
 function render() {
     applyViewOnlyUI();
@@ -2868,10 +3241,11 @@ function render() {
     const activePrimaryIds = new Set([...state.pool, ...state.tiers.flatMap(t => t.items)]);
     itemEls.forEach((el, id) => { if (!activePrimaryIds.has(id) || !(id in state.images)) { el.remove(); itemEls.delete(id); } });
     document.getElementById('dockCount').textContent = state.pool.length ? `(${state.pool.length})` : '';
+    renderStatsBadge();
     applySearch();
 }
 
-// ---------- Banyak Tierlist ----------
+// ----------Много Tierlist ----------
 function defaultTiers() {
     return [['S', '#e5534b'], ['A', '#e8943a'], ['B', '#e5c94b'], ['C', '#6fbf5f'], ['D', '#4f9de0']]
         .map(([name, color], i) => ({ id: 't' + (i + 1), name, color, items: [], desc: '' }));
@@ -2880,7 +3254,7 @@ async function createList(name) {
     const id = 'l' + crypto.randomUUID().slice(0, 8);
     await run('lists', 'readwrite', s => s.put({
         id, name, tiers: defaultTiers(), pool: [], fit: 'cover',
-        ratio: '1:1', size: 88, showLabels: false, slideSpeed: 3700,
+        ratio: '1:1', size: 88, showLabels: true, showLabelsV2: true, slideSpeed: 3700,
         props: {}, savedValues: [], crops: {}, slides: {}, desc: '', exportedAt: 0, updatedAt: 0
     }));
     lists.push({ id, name });
@@ -2927,14 +3301,16 @@ async function loadList(id) {
     state.fit = rec.fit === 'contain' ? 'contain' : 'cover';
     state.ratio = ['1:1', '3:4', '16:9'].includes(rec.ratio) ? rec.ratio : '1:1';
     state.size = [68, 88, 112, 140].includes(Number(rec.size)) ? Number(rec.size) : 88;
-    state.showLabels = !!rec.showLabels;
+    // Default baru: aktifkan "Tampilkan jika diisi" secara bawaan, kecuali user memang mematikannya setelah upgrade v2
+    state.showLabels = rec.showLabelsV2 ? !!rec.showLabels : true;
     state.slideSpeed = [1800, 3700, 5300].includes(Number(rec.slideSpeed)) ? Number(rec.slideSpeed) : 3700;
     restartSlideshowTimer();
     dirty = false;
-    document.getElementById('listDesc').value = state.desc;
+    setRichDescContent(state.desc);
     document.getElementById('search').value = '';
     searchQ = '';
-    fitDesc();
+    filterEmptyProps = false;
+    btnFilterEmpty.classList.remove('active');
     const known = x => x in state.images;
     state.pool = state.pool.filter(known);
     state.tiers.forEach(t => { t.items = t.items.filter(known); });
@@ -2980,16 +3356,113 @@ async function deleteCurrentList() {
     lists = lists.filter(l => l.id !== gone);
     await loadList(lists[0].id);
 }
-function fitDesc() {
-    const ta = document.getElementById('listDesc');
-    ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight + 2, 220) + 'px';
+// ---------- Panel Deskripsi Tierlist (Rich Text: Bold, H1, H2, List + Bisa Diperluas Seperti Inventaris) ----------
+const descPanel = document.getElementById('descPanel');
+const descEl = document.getElementById('listDesc');
+const descGrip = document.getElementById('descGrip');
+let descH = 130;
+try { descH = parseInt(localStorage.getItem('tierlist-desc-h'), 10) || 130; } catch (e) { /* tidak masalah */ }
+
+function applyDescH(h) {
+    descH = Math.min(Math.max(h, 64), Math.round(innerHeight * 0.72));
+    descPanel.style.setProperty('--desc-h', descH + 'px');
 }
-document.getElementById('listDesc').addEventListener('input', e => {
+function setDescOpen(open) {
+    descPanel.classList.toggle('closed', !open);
+    try { localStorage.setItem('tierlist-desc-open', open ? 'open' : 'closed'); } catch (e) { /* tidak masalah */ }
+}
+applyDescH(descH);
+try {
+    setDescOpen(localStorage.getItem('tierlist-desc-open') !== 'closed');
+    state.showHoverSize = localStorage.getItem('tierlist-hover-size') === '1';
+} catch (e) { /* tidak masalah */ }
+
+document.getElementById('descToggle').addEventListener('click', () => {
+    setDescOpen(descPanel.classList.contains('closed'));
+});
+
+descGrip.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    descPanel.classList.add('resizing');
+    document.body.classList.add('resizing-dock');
+    const bodyEl = document.getElementById('descBody');
+    const startY = e.clientY;
+    const startH = bodyEl.offsetHeight || descH;
+    const move = ev => {
+        const h = startH + (ev.clientY - startY);
+        if (h < 42) {
+            if (!descPanel.classList.contains('closed')) setDescOpen(false);
+        } else {
+            if (descPanel.classList.contains('closed')) setDescOpen(true);
+            applyDescH(h);
+        }
+    };
+    const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        descPanel.classList.remove('resizing');
+        document.body.classList.remove('resizing-dock');
+        try { localStorage.setItem('tierlist-desc-h', String(descH)); } catch (err) { /* tidak masalah */ }
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+});
+
+// Sanitizer HTML aman untuk deskripsi rich-text (hanya tag format teks, tanpa atribut berbahaya/script)
+const ALLOWED_DESC_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'BR', 'HR', 'DIV', 'SPAN', 'CODE', 'BLOCKQUOTE']);
+function sanitizeDescHTML(raw) {
+    const str = String(raw || '').slice(0, 12000);
+    if (!str.trim()) return '';
+    // Jika masih teks biasa (belum ada tag HTML), ubah baris baru jadi <br> dengan aman
+    if (!/<[a-z][\s\S]*>/i.test(str)) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML.replace(/\n/g, '<br>');
+    }
+    const doc = new DOMParser().parseFromString(str, 'text/html');
+    function cleanNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+        if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+        const tag = node.tagName.toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE') return document.createDocumentFragment();
+        const target = ALLOWED_DESC_TAGS.has(tag) ? document.createElement(tag) : document.createDocumentFragment();
+        node.childNodes.forEach(ch => target.appendChild(cleanNode(ch)));
+        return target;
+    }
+    const out = document.createElement('div');
+    doc.body.childNodes.forEach(ch => out.appendChild(cleanNode(ch)));
+    return out.innerHTML;
+}
+
+function setRichDescContent(raw) {
+    const clean = sanitizeDescHTML(raw);
+    descEl.innerHTML = clean;
+    if (!descEl.innerText.trim() && !descEl.querySelector('hr')) descEl.innerHTML = '';
+}
+
+descEl.addEventListener('input', () => {
     if (viewOnly) return;
-    state.desc = e.target.value.slice(0, 2000);
-    fitDesc();
+    if (!descEl.innerText.trim() && !descEl.querySelector('hr')) {
+        state.desc = '';
+    } else {
+        state.desc = sanitizeDescHTML(descEl.innerHTML);
+    }
     saveSoon();
+});
+
+document.getElementById('descToolbar').querySelectorAll('button[data-cmd]').forEach(btn => {
+    btn.addEventListener('mousedown', e => {
+        e.preventDefault(); // jaga seleksi teks di dalam #listDesc
+        if (viewOnly) return;
+        descEl.focus();
+        const cmd = btn.dataset.cmd;
+        const val = btn.dataset.val || null;
+        document.execCommand(cmd, false, val);
+        state.desc = sanitizeDescHTML(descEl.innerHTML);
+        saveSoon();
+    });
 });
 document.getElementById('listSelect').addEventListener('change', e => switchList(e.target.value));
 document.getElementById('btnNewList').addEventListener('click', async () => {
@@ -3038,8 +3511,7 @@ async function loadViewOnlyFromData(rawData) {
     state.slideSpeed = parsed.slideSpeed;
     restartSlideshowTimer();
 
-    document.getElementById('listDesc').value = state.desc;
-    fitDesc();
+    setRichDescContent(state.desc);
     if (!state.pool.length) setDock(false);
     applyFit();
     updateUndoButtons();

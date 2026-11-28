@@ -241,8 +241,14 @@ h1 a {
   color: #070b14;
 }
 
+.search-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 #search {
-  width: 190px;
+  width: 185px;
   padding: 6px 10px;
   background: var(--panel);
   color: var(--text);
@@ -257,6 +263,56 @@ h1 a {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(77, 141, 255, 0.25);
+}
+
+.filter-empty-btn {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-top-color: var(--border-light);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s, color 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+
+.filter-empty-btn:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.filter-empty-btn.active {
+  background: rgba(255, 207, 90, 0.16);
+  color: var(--warn);
+  border-color: var(--warn);
+  box-shadow: 0 0 12px rgba(255, 207, 90, 0.25);
+  font-weight: 600;
+}
+
+.stats-badge-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(16, 24, 41, 0.75);
+  color: var(--muted);
+  font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.stats-badge-btn:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.stats-badge-btn:empty {
+  display: none;
 }
 
 #status,
@@ -276,32 +332,214 @@ h1 a {
   color: var(--warn);
 }
 
-/* ---- Deskripsi Tierlist ---- */
-#listDesc {
-  display: block;
-  width: 100%;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  resize: none;
-  overflow-y: auto;
+/* ---- Panel Deskripsi Tierlist (Bisa Diperluas & Rich Text: Bold, H1, H2, List) ---- */
+.desc-panel {
+  margin-bottom: 14px;
   background: var(--panel);
-  color: var(--text);
   border: 1px solid var(--border);
+  border-top-color: var(--border-light);
   border-radius: 12px;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.5;
-  transition: border-color 0.16s, box-shadow 0.16s;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.18s, box-shadow 0.18s;
 }
 
-#listDesc::placeholder {
+.desc-panel:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(77, 141, 255, 0.18);
+}
+
+.desc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-right: 10px;
+  background: rgba(12, 18, 32, 0.65);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.desc-panel.closed .desc-head {
+  border-bottom-color: transparent;
+}
+
+.desc-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 200px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.desc-bar:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.desc-bar .dt {
+  font-weight: 600;
+}
+
+.desc-hint {
+  font-size: 11.5px;
   color: var(--muted);
 }
 
-#listDesc:focus {
-  outline: none;
+.desc-bar .chev {
+  margin-left: auto;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.32s var(--ease-spring);
+}
+
+.desc-panel.closed .desc-bar .chev {
+  transform: rotate(-90deg);
+}
+
+.desc-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.desc-panel.closed .desc-toolbar,
+.desc-toolbar[hidden] {
+  display: none !important;
+}
+
+.desc-toolbar button {
+  height: 26px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+
+.desc-toolbar button:hover {
+  background: var(--panel-hover);
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(77, 141, 255, 0.22);
+}
+
+.desc-toolbar button:active {
+  transform: scale(0.95);
+}
+
+.tb-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.desc-body {
+  height: var(--desc-h, 130px);
+  overflow-y: auto;
+  transition: height 0.32s var(--ease-out), opacity 0.24s var(--ease-out);
+  opacity: 1;
+}
+
+.desc-panel.closed .desc-body {
+  height: 0 !important;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.desc-panel.resizing .desc-body {
+  transition: none !important;
+}
+
+.rich-desc {
+  min-height: 100%;
+  padding: 12px 16px;
+  outline: none;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.rich-desc:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.rich-desc h1 {
+  font-size: 20px;
+  margin: 6px 0 8px;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 4px;
+}
+
+.rich-desc h2 {
+  font-size: 16px;
+  margin: 6px 0 6px;
+  color: #8cc0ff;
+}
+
+.rich-desc p {
+  margin: 0 0 8px;
+}
+
+.rich-desc ul,
+.rich-desc ol {
+  margin: 4px 0 10px;
+  padding-left: 22px;
+}
+
+.rich-desc hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 10px 0;
+}
+
+#descGrip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+  background: rgba(12, 18, 32, 0.45);
+}
+
+.desc-panel.closed #descGrip {
+  display: none;
+}
+
+#descGrip span {
+  width: 44px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.15s, width 0.15s, box-shadow 0.15s;
+}
+
+#descGrip:hover span,
+.desc-panel.resizing #descGrip span {
+  background: var(--accent);
+  width: 60px;
+  box-shadow: 0 0 8px var(--accent);
 }
 
 /* ---- Baris Tier (Warna Solid Tanpa Gradasi, Font Lama, Highlight Halus) ---- */
@@ -1100,17 +1338,20 @@ body.show-item-labels .item.has-props::after {
   color: #fff;
 }
 
-/* ---- Panel Detail Gambar + Atur Posisi/Crop + Slideshow Multi-Gambar ---- */
+/* ---- Panel Detail Gambar (Ukuran Konsisten Agar Posisi Tombol Arrow Tidak Pernah Berubah!) ---- */
 .modal.detail {
   display: flex;
   gap: 16px;
   width: min(940px, 95vw);
+  height: min(650px, 88vh);
   padding: 16px;
+  overflow: hidden;
 }
 
 .dleft {
   flex: 1.35;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1119,7 +1360,7 @@ body.show-item-labels .item.has-props::after {
 .dimg {
   position: relative;
   flex: 1;
-  min-height: 250px;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1131,14 +1372,36 @@ body.show-item-labels .item.has-props::after {
 
 .dimg>img {
   display: block;
-  max-width: 100%;
-  max-height: 58vh;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  transition: opacity 0.16s var(--ease-out);
+  transition: opacity 0.18s var(--ease-out), transform 0.2s var(--ease-out);
 }
 
 .dimg>img.switching {
   opacity: 0;
+  transform: scale(0.97);
+}
+
+.dslide-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.dslide-pill[hidden] {
+  display: none !important;
 }
 
 /* Mode Crop & Geser Posisi di dalam .dimg */
@@ -1289,8 +1552,22 @@ body.show-item-labels .item.has-props::after {
   overflow: hidden;
   background: var(--panel3);
   border: 2px solid transparent;
-  cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s;
+  cursor: grab;
+  transition: transform 0.16s var(--ease-spring), border-color 0.15s, opacity 0.15s;
+}
+
+.slide-thumb:active {
+  cursor: grabbing;
+}
+
+.slide-thumb.dragging {
+  opacity: 0.35;
+  transform: scale(0.92);
+}
+
+.slide-thumb.drop-target {
+  border-color: var(--success);
+  transform: scale(1.06);
 }
 
 .slide-thumb:hover {
@@ -1416,9 +1693,107 @@ body.show-item-labels .item.has-props::after {
 .dside {
   flex: 1;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  max-height: 78vh;
+}
+
+/* Info ukuran file di dalam tooltip hover (.tip) */
+.tip-meta {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tip-meta:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Modal Statistik & Informasi Detail Tierlist */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stat-box {
+  padding: 10px 12px;
+  background: var(--panel3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-box strong {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 16px;
+  color: #6bc5ff;
+}
+
+.stat-box span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.heavy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.heavy-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--panel3);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.heavy-item:hover {
+  border-color: var(--accent);
+  background: rgba(77, 141, 255, 0.08);
+}
+
+.heavy-item img {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
+}
+
+.heavy-info {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heavy-size {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--warn);
+  flex: none;
 }
 
 .dhead {
@@ -2124,9 +2499,22 @@ body.show-item-labels .item.has-props::after {
 @media (max-width: 720px) {
   .modal.detail {
     flex-direction: column;
+    height: auto;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .dleft {
+    height: auto;
+  }
+
+  .dimg {
+    min-height: 240px;
+    max-height: 44vh;
   }
 
   .dside {
+    height: auto;
     max-height: none;
   }
 
@@ -2134,7 +2522,8 @@ body.show-item-labels .item.has-props::after {
     grid-template-columns: 1fr;
   }
 
-  .dock-tip {
+  .dock-tip,
+  .desc-hint {
     display: none;
   }
 }
