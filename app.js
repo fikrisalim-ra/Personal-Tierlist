@@ -468,14 +468,59 @@ const liveSlides = () => {
     return out;
 };
 
-// Timer otomatis untuk memutar gambar slideshow secara BERTAHAP (Staggered & Viewport-Only: 1 gambar per langkah agar tidak pernah lag!)
-let slideshowInterval = null;
-function stepStaggeredSlideshow() {
-    if (document.hidden || document.querySelector('.mback')) return;
-    const speed = Math.max(1200, Number(state.slideSpeed) || 3700);
-    const now = Date.now();
+// Transisi Cross-Dissolve Double-Buffer untuk kotak slideshow (tanpa kedip hitam, 100% GPU opacity)
+async function transitionTileSlide(el, nextFid, nextIdx, totalFrames) {
+    const img = el.querySelector('img:not(.slide-ghost)');
+    const rec = state.images[nextFid];
+    if (!img || !rec) return;
 
-    // Kumpulkan semua item yang punya >1 slide dan sedang tampil di layar
+    // Bersihkan ghost lama jika masih ada
+    el.querySelectorAll('.slide-ghost').forEach(g => g.remove());
+
+    // Buat lapisan ghost berisi gambar lama di atas gambar utama
+    const ghost = document.createElement('img');
+    ghost.className = 'slide-ghost';
+    ghost.src = img.src;
+    ghost.style.objectPosition = img.style.objectPosition;
+    ghost.style.transformOrigin = img.style.transformOrigin;
+    ghost.style.transform = img.style.transform;
+    el.insertBefore(ghost, img.nextSibling);
+
+    // Pasang gambar baru di bawahnya dan tunggu decode di memori GPU selesai sebelum animasi mulai
+    img.src = rec.url;
+    applyImgCrop(img, nextFid);
+    if (img.decode) {
+        try { await img.decode(); } catch (e) { /* abaikan jika gagal decode */ }
+    }
+
+    const badge = el.querySelector('.slide-badge');
+    if (badge) {
+        badge.hidden = false;
+        badge.textContent = `${nextIdx + 1}/${totalFrames}`;
+    }
+
+    // Jalankan animasi cross-dissolve lembut (0.62s)
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            ghost.classList.add('fade-out');
+        });
+    });
+    setTimeout(() => ghost.remove(), 650);
+}
+
+// Timer otomatis untuk memutar gambar slideshow secara WAVY (Gelombang mengalir dari atas-kiri ke bawah-kanan!)
+let slideshowInterval = null;
+let waveTimers = [];
+function clearWaveTimers() {
+    waveTimers.forEach(t => clearTimeout(t));
+    waveTimers = [];
+}
+
+function triggerSlideshowWave() {
+    if (document.hidden || document.querySelector('.mback')) return;
+    clearWaveTimers();
+
+    // Kumpulkan semua item yang punya >1 slide dan sedang tampil di layar (viewport)
     const candidates = [];
     itemEls.forEach((el, id) => {
         const frames = getFrames(id);
@@ -490,51 +535,39 @@ function stepStaggeredSlideshow() {
         if (dockEl && dockEl.classList.contains('closed')) return;
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0 || r.bottom < -40 || r.top > innerHeight + 40) return;
-        candidates.push({ el, id, frames, badge });
+        candidates.push({ el, id, frames, top: r.top, left: r.left });
     });
 
     if (!candidates.length) return;
 
-    // Inisialisasi waktu awal secara bertahap (staggered) HANYA SEKALI untuk tiap item baru agar langsung jalan
-    candidates.forEach((item, idx) => {
-        if (!slideLastStep.has(item.id)) {
-            const staggerOffset = Math.round((idx * speed) / Math.max(1, candidates.length));
-            slideLastStep.set(item.id, now - speed + staggerOffset);
-        }
-    });
+    // Urutkan berdasarkan posisi visual (atas ke bawah, kiri ke kanan) untuk efek gelombang (wavy)
+    candidates.sort((a, b) => (Math.abs(a.top - b.top) > 24 ? a.top - b.top : a.left - b.left));
 
-    // Pilih maksimal 1 item yang sudah jatuh tempo untuk berganti slide di tick ini
-    for (let k = 0; k < candidates.length; k++) {
-        const idx = (slideRoundRobin + k) % candidates.length;
-        const item = candidates[idx];
-        const last = slideLastStep.get(item.id) || 0;
-        if (now - last >= speed) {
-            slideRoundRobin = (idx + 1) % candidates.length;
-            slideLastStep.set(item.id, now);
-            const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % item.frames.length;
+    // Jeda antar item dalam gelombang: mengalir lembut (~95ms - 140ms per item, total sapuan gelombang maks ~1.6 detik)
+    const speed = Math.max(1800, Number(state.slideSpeed) || 3700);
+    const maxWaveSpan = Math.min(1600, Math.round(speed * 0.55));
+    const stepDelay = candidates.length > 1
+        ? Math.max(65, Math.min(140, Math.round(maxWaveSpan / (candidates.length - 1))))
+        : 0;
+
+    candidates.forEach((item, idx) => {
+        const timer = setTimeout(() => {
+            if (document.hidden || document.querySelector('.mback')) return;
+            const curFrames = getFrames(item.id);
+            if (curFrames.length <= 1) return;
+            const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % curFrames.length;
             slideCursors.set(item.id, nextIdx);
-            const fid = item.frames[nextIdx];
-            const img = item.el.querySelector('img');
-            if (img && state.images[fid]) {
-                img.classList.add('slide-fade');
-                setTimeout(() => {
-                    img.src = state.images[fid].url;
-                    applyImgCrop(img, fid);
-                    img.classList.remove('slide-fade');
-                }, 85);
-            }
-            if (item.badge) {
-                item.badge.hidden = false;
-                item.badge.textContent = `${nextIdx + 1}/${item.frames.length}`;
-            }
-            break;
-        }
-    }
+            transitionTileSlide(item.el, curFrames[nextIdx], nextIdx, curFrames.length);
+        }, idx * stepDelay);
+        waveTimers.push(timer);
+    });
 }
+
 function restartSlideshowTimer() {
     clearInterval(slideshowInterval);
-    slideLastStep.clear();
-    slideshowInterval = setInterval(stepStaggeredSlideshow, 220);
+    clearWaveTimers();
+    const speed = Math.max(1800, Number(state.slideSpeed) || 3700);
+    slideshowInterval = setInterval(triggerSlideshowWave, speed);
 }
 restartSlideshowTimer();
 
@@ -1783,7 +1816,27 @@ function openDetail(id) {
         }
     }
 
-    function renderLeftMedia(curPrimaryId) {
+    // Transisi halus (cross-dissolve tanpa kedip gelap) di dalam pop-up detail gambar
+    async function smoothSwitchDetailImg(nextUrl) {
+        if (!img.src || img.style.display === 'none' || img.src === nextUrl) {
+            img.src = nextUrl;
+            return;
+        }
+        wrap.querySelectorAll('.detail-ghost').forEach(g => g.remove());
+        const ghost = mk('img', 'detail-ghost');
+        ghost.src = img.src;
+        wrap.insertBefore(ghost, img.nextSibling);
+        img.src = nextUrl;
+        if (img.decode) {
+            try { await img.decode(); } catch (e) { /* abaikan */ }
+        }
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => ghost.classList.add('fade-out'));
+        });
+        setTimeout(() => ghost.remove(), 440);
+    }
+
+    function renderLeftMedia(curPrimaryId, smoothCrossfade = false) {
         const frames = getFrames(curPrimaryId);
         if (curFrameIdx >= frames.length) curFrameIdx = 0;
         const activeFid = frames[curFrameIdx] || curPrimaryId;
@@ -1891,7 +1944,11 @@ function openDetail(id) {
             const canNav = order.length > 1 || frames.length > 1;
             prev.hidden = !canNav;
             next.hidden = !canNav;
-            img.src = state.images[activeFid].url;
+            if (smoothCrossfade) {
+                smoothSwitchDetailImg(state.images[activeFid].url);
+            } else {
+                img.src = state.images[activeFid].url;
+            }
             img.style.objectPosition = '';
             img.style.transform = '';
             if (frames.length > 1) {
@@ -1906,19 +1963,19 @@ function openDetail(id) {
         mediaBar.replaceChildren();
         const topRow = mk('div', 'dmedia-top');
         topRow.appendChild(mk('span', 'dmedia-title',
-            frames.length > 1 ? `Slideshow item ini (${frames.length} gambar · dihitung 1 item)` : 'Gambar & Slideshow'
+            frames.length > 1 ? `Slideshow (${frames.length} gambar · seret thumbnail untuk ubah urutan)` : 'Gambar & Slideshow'
         ));
 
         if (!viewOnly) {
             const btns = mk('div', 'dmedia-btns');
-            const cropBtn = mk('button', 'dm-btn' + (cropMode ? ' active' : ''), cropMode ? '✓ Selesai Atur Crop' : '✥ Atur Posisi / Crop');
+            const cropBtn = mk('button', 'dm-btn' + (cropMode ? ' active' : ''), cropMode ? '✓ Selesai Crop' : '✥ Atur Crop');
             cropBtn.type = 'button';
             cropBtn.addEventListener('click', () => {
                 cropMode = !cropMode;
                 renderLeftMedia(curPrimaryId);
             });
 
-            const addFileBtn = mk('button', 'dm-btn', '+ Tambah Foto Slideshow');
+            const addFileBtn = mk('button', 'dm-btn', '+ Tambah Slide');
             addFileBtn.type = 'button';
             addFileBtn.title = 'Tambahkan foto dari komputer ke dalam item ini agar jadi slideshow';
             addFileBtn.addEventListener('click', () => slideFileInput.click());
@@ -2040,14 +2097,10 @@ function openDetail(id) {
 
                 th.addEventListener('click', () => {
                     curFrameIdx = idx;
-                    renderLeftMedia(curPrimaryId);
+                    renderLeftMedia(curPrimaryId, true);
                     const tileEl = itemEls.get(curPrimaryId);
                     if (tileEl) {
-                        const tileImg = tileEl.querySelector('img');
-                        if (tileImg) {
-                            tileImg.src = state.images[fid].url;
-                            applyImgCrop(tileImg, fid);
-                        }
+                        transitionTileSlide(tileEl, fid, idx, frames.length);
                     }
                 });
                 strip.appendChild(th);
@@ -2098,13 +2151,9 @@ function openDetail(id) {
         const tier = state.tiers.find(t => t.items.includes(cur));
 
         if (animateImg && !cropMode) {
-            img.classList.add('switching');
-            setTimeout(() => {
-                renderLeftMedia(cur);
-                img.classList.remove('switching');
-            }, 90);
+            renderLeftMedia(cur, true);
         } else {
-            renderLeftMedia(cur);
+            renderLeftMedia(cur, false);
         }
 
         where.textContent = `${tier ? 'Tier ' + tier.name : 'Inventaris'} · ${i + 1}/${order.length}`;
@@ -2194,19 +2243,11 @@ function openDetail(id) {
             const nextSlide = curFrameIdx + step;
             if (nextSlide >= 0 && nextSlide < frames.length) {
                 curFrameIdx = nextSlide;
-                img.classList.add('switching');
-                setTimeout(() => {
-                    renderLeftMedia(curPrimaryId);
-                    img.classList.remove('switching');
-                }, 75);
+                renderLeftMedia(curPrimaryId, true);
                 const tileEl = itemEls.get(curPrimaryId);
                 if (tileEl) {
-                    const tileImg = tileEl.querySelector('img');
                     const fid = frames[curFrameIdx];
-                    if (tileImg && state.images[fid]) {
-                        tileImg.src = state.images[fid].url;
-                        applyImgCrop(tileImg, fid);
-                    }
+                    transitionTileSlide(tileEl, fid, curFrameIdx, frames.length);
                 }
                 return;
             }

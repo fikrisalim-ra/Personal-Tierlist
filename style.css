@@ -778,11 +778,21 @@ h1 a {
   display: block;
   border-radius: 6px;
   pointer-events: none;
-  transition: opacity 0.22s var(--ease-out);
 }
 
-.item img.slide-fade {
-  opacity: 0.35;
+/* Ghost overlay untuk transisi cross-dissolve slideshow yang super halus (tanpa kedip gelap) */
+.item img.slide-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.item img.slide-ghost.fade-out {
+  opacity: 0;
+  transform: scale(1.04);
 }
 
 /* Highlight hover gambar yang terasa hidup & glow biru */
@@ -1342,25 +1352,25 @@ body.show-item-labels .item.has-props::after {
   color: #fff;
 }
 
-/* ---- Panel Detail Gambar (Ukuran 100% Terkunci Agar Posisi Arrow Tidak Pernah Bergeser!) ---- */
+/* ---- Panel Detail Gambar (Diperbesar & Ukuran 100% Terkunci Agar Posisi Arrow Tidak Pernah Bergeser!) ---- */
 .modal.detail {
   display: flex;
-  gap: 16px;
-  width: min(940px, 95vw);
-  height: min(650px, 88vh);
-  min-height: min(650px, 88vh);
-  max-height: min(650px, 88vh);
-  padding: 16px;
+  gap: 18px;
+  width: min(1020px, 96vw);
+  height: min(720px, 90vh);
+  min-height: min(720px, 90vh);
+  max-height: min(720px, 90vh);
+  padding: 18px;
   overflow: hidden;
 }
 
 .dleft {
-  flex: 1.35;
+  flex: 1.4;
   min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .dimg {
@@ -1381,12 +1391,19 @@ body.show-item-labels .item.has-props::after {
   height: 100%;
   object-fit: contain;
   display: block;
-  transition: opacity 0.18s var(--ease-out), transform 0.2s var(--ease-out);
 }
 
-.dimg>img.switching {
+.dimg>img.detail-ghost {
+  z-index: 1;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.dimg>img.detail-ghost.fade-out {
   opacity: 0;
-  transform: scale(0.97);
+  transform: scale(1.02);
 }
 
 .dslide-pill {
@@ -1486,30 +1503,30 @@ body.show-item-labels .item.has-props::after {
   color: var(--muted);
 }
 
-/* Toolbar Bawah Gambar: Tinggi Konsisten Baik Punya Slideshow Maupun Tidak Agar Arrow Tidak Bergeser */
+/* Toolbar Bawah Gambar: Ruang Lega untuk Strip Slideshow & Tinggi Tetap Konsisten */
 .dmedia-bar {
   flex: none;
-  height: 114px;
-  padding: 10px 12px;
+  height: 126px;
+  padding: 10px 14px;
   background: var(--panel-inner);
   border-radius: 14px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 
 body.view-only .dmedia-bar {
-  height: 92px;
+  height: 112px;
 }
 
 .slides-empty-slot {
-  height: 58px;
+  height: 68px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 4px;
+  gap: 12px;
+  padding: 4px 2px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -1518,20 +1535,23 @@ body.view-only .dmedia-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
+  min-height: 28px;
 }
 
 .dmedia-title {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dmedia-btns {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex: none;
   gap: 6px;
 }
 
@@ -1543,6 +1563,7 @@ body.view-only .dmedia-bar {
   color: var(--text);
   font: inherit;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -1560,17 +1581,19 @@ body.view-only .dmedia-bar {
 
 /* Daftar thumbnail frame slideshow */
 .slides-strip {
+  height: 68px;
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 4px 2px;
 }
 
 .slide-thumb {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   flex: none;
   border-radius: 8px;
   overflow: hidden;
