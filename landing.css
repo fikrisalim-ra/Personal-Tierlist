@@ -295,6 +295,95 @@ a {
   box-shadow: 0 0 6px var(--accent);
 }
 
+/* Tooltip mini ala game saat hover kotak ber-properti di mockup hero */
+.mrow i.has-p[data-tip]::before {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px) scale(0.95);
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #0b111f;
+  border: 1px solid rgba(77, 141, 255, 0.45);
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.18s var(--ease-out), transform 0.18s var(--ease-spring);
+  z-index: 5;
+}
+
+.mrow i.has-p[data-tip]:hover::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.mrow {
+  overflow: visible;
+}
+
+.mrow b {
+  border-radius: 9px 0 0 9px;
+}
+
+/* Efek gelombang slideshow (wavy) pada kotak mockup hero */
+.mrow i.mock-wave {
+  background: rgba(77, 141, 255, 0.22);
+  box-shadow: inset 0 0 12px rgba(77, 141, 255, 0.18);
+  transition: background 0.7s ease, box-shadow 0.7s ease;
+}
+
+/* Animasi masuk halaman (Hero entrance) */
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero .eyebrow {
+  animation: heroFadeUp 0.55s var(--ease-out) both;
+}
+
+.hero h1 {
+  animation: heroFadeUp 0.6s var(--ease-out) 0.06s both;
+}
+
+.hero .lead {
+  animation: heroFadeUp 0.6s var(--ease-out) 0.12s both;
+}
+
+.hero .cta {
+  animation: heroFadeUp 0.6s var(--ease-out) 0.18s both;
+}
+
+.hero .mock {
+  animation: heroFadeUp 0.7s var(--ease-out) 0.25s both;
+}
+
+/* Scroll-reveal bertahap */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s var(--ease-out), transform 0.55s var(--ease-out),
+    border-color 0.22s, background 0.22s, box-shadow 0.22s;
+}
+
+.reveal-on-scroll.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 main {
   max-width: 1040px;
   margin: 0 auto;
@@ -578,17 +667,21 @@ details {
   margin-bottom: 10px;
   background: var(--panel);
   border: 1px solid var(--border);
+  border-top-color: var(--border-light);
   border-radius: 12px;
-  transition: border-color 0.18s, background 0.18s;
+  overflow: hidden;
+  transition: border-color 0.22s var(--ease-out), box-shadow 0.22s var(--ease-out);
 }
 
 details:hover {
-  border-color: rgba(77, 141, 255, 0.35);
+  border-color: rgba(77, 141, 255, 0.32);
 }
 
-details[open] {
-  background: var(--panel-hover);
-  border-color: rgba(77, 141, 255, 0.5);
+/* Highlight saat FAQ terbuka: kalem & rapi, tidak mengubah warna seluruh kotak jadi mencolok */
+details[open]:not(.is-closing) {
+  background: var(--panel);
+  border-color: rgba(77, 141, 255, 0.28);
+  box-shadow: inset 3px 0 0 var(--accent), 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
 summary {
@@ -597,8 +690,15 @@ summary {
   cursor: pointer;
   list-style: none;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+  user-select: none;
+  transition: color 0.18s;
+}
+
+summary:hover {
+  color: #fff;
 }
 
 summary::-webkit-details-marker {
@@ -607,19 +707,37 @@ summary::-webkit-details-marker {
 
 summary::after {
   content: "+";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(77, 141, 255, 0.1);
+  border: 1px solid rgba(77, 141, 255, 0.22);
   color: var(--accent);
-  font-size: 20px;
+  font-size: 16px;
+  font-weight: 600;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
+  transition: transform 0.28s var(--ease-spring), background 0.2s, border-color 0.2s, color 0.2s;
 }
 
-details[open] summary::after {
-  content: "−";
+details[open]:not(.is-closing) summary::after {
+  transform: rotate(45deg);
+  background: rgba(77, 141, 255, 0.2);
+  border-color: rgba(77, 141, 255, 0.45);
+  color: #fff;
+}
+
+.faq-body {
+  overflow: hidden;
 }
 
 details p {
   margin: 0;
-  padding: 0 20px 18px;
+  padding: 12px 20px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
   color: var(--muted);
 }
 

@@ -9,8 +9,8 @@
     content="Tierlist sekaligus dokumentasi pribadi yang tersimpan di browser. Tanpa akun, tanpa server, gambar tinggal diseret.">
   <meta name="theme-color" content="#070b14">
   <link rel="icon" type="image/png" href="Personal%20Tierlist%20favicon-02.png">
-  <link rel="stylesheet" href="theme.css?v=10">
-  <link rel="stylesheet" href="landing.css?v=10">
+  <link rel="stylesheet" href="theme.css?v=18">
+  <link rel="stylesheet" href="landing.css?v=18">
 </head>
 
 <body>
@@ -46,10 +46,10 @@
         <span class="m-label">Dokumentasi &amp; Tierlist Pribadi</span>
         <span class="m-pill">Tersimpan di Browser</span>
       </div>
-      <div class="mrow"><b style="background:#e5534b">S</b><i class="has-p"></i><i class="has-p"></i><i></i></div>
-      <div class="mrow"><b style="background:#e8943a">A</b><i></i><i class="has-p"></i><i></i><i></i><i></i></div>
-      <div class="mrow"><b style="background:#e5c94b">B</b><i class="has-p"></i><i></i></div>
-      <div class="mrow"><b style="background:#6fbf5f">C</b><i></i><i></i><i class="has-p"></i><i></i></div>
+      <div class="mrow"><b style="background:#e5534b">S</b><i class="has-p" data-tip="Furina · Genshin Impact"></i><i class="has-p" data-tip="Frieren · Sousou no Frieren"></i><i></i></div>
+      <div class="mrow"><b style="background:#e8943a">A</b><i></i><i class="has-p" data-tip="Kafka · Honkai: Star Rail"></i><i></i><i class="has-p" data-tip="2B · NieR:Automata"></i><i></i></div>
+      <div class="mrow"><b style="background:#e5c94b">B</b><i class="has-p" data-tip="Makima · Chainsaw Man"></i><i></i></div>
+      <div class="mrow"><b style="background:#6fbf5f">C</b><i></i><i></i><i class="has-p" data-tip="Tifa · Final Fantasy VII"></i><i></i></div>
     </div>
   </header>
 
@@ -158,48 +158,64 @@
 
       <details>
         <summary>Apa bedanya dengan Tiermaker?</summary>
-        <p>Aku bikin ini karena di tempat lain aku harus memilih gambar satu per satu dan susah menghapus gambar yang
-          salah. Di sini gambar diseret langsung dari komputer, bisa diatur posisi crop-nya, bisa digabung jadi
-          slideshow,
-          dan tiap gambar punya catatan sendiri. Ini juga lebih personal: tierlist milikku, tersimpan di browserku.</p>
+        <div class="faq-body">
+          <p>Aku bikin ini karena di tempat lain aku harus memilih gambar satu per satu dan susah menghapus gambar yang
+            salah. Di sini gambar diseret langsung dari komputer, bisa diatur posisi crop-nya, bisa digabung jadi
+            slideshow,
+            dan tiap gambar punya catatan sendiri. Ini juga lebih personal: tierlist milikku, tersimpan di browserku.</p>
+        </div>
       </details>
       <details>
         <summary>Apakah perlu membuat akun?</summary>
-        <p>Tidak. Tidak ada daftar, tidak ada login. Buka, lalu langsung pakai.</p>
+        <div class="faq-body">
+          <p>Tidak. Tidak ada daftar, tidak ada login. Buka, lalu langsung pakai.</p>
+        </div>
       </details>
       <details>
         <summary>Di mana data saya disimpan? Apakah ada yang bisa melihat gambar saya?</summary>
-        <p>Semuanya tersimpan di browser kamu sendiri, di perangkat yang kamu pakai. Gambar dan tierlist tidak dikirim
-          ke server mana pun. Situs ini di-host di GitHub Pages, jadi GitHub bisa mencatat kunjungan ke halaman seperti
-          situs web lain pada umumnya, tapi isi tierlist-mu tidak pernah sampai ke sana.</p>
+        <div class="faq-body">
+          <p>Semuanya tersimpan di browser kamu sendiri, di perangkat yang kamu pakai. Gambar dan tierlist tidak dikirim
+            ke server mana pun. Situs ini di-host di GitHub Pages, jadi GitHub bisa mencatat kunjungan ke halaman seperti
+            situs web lain pada umumnya, tapi isi tierlist-mu tidak pernah sampai ke sana.</p>
+        </div>
       </details>
       <details>
         <summary>Bagaimana kalau saya membersihkan data browser atau ganti perangkat?</summary>
-        <p>Tierlist-nya ikut hilang, karena datanya memang hanya ada di browser itu. Karena itu ada tombol Export dan
-          pengingat backup di bagian atas. Biasakan export setelah selesai mengedit, dan simpan filenya di tempat lain.
-        </p>
+        <div class="faq-body">
+          <p>Tierlist-nya ikut hilang, karena datanya memang hanya ada di browser itu. Karena itu ada tombol Export dan
+            pengingat backup di bagian atas. Biasakan export setelah selesai mengedit, dan simpan filenya di tempat lain.
+          </p>
+        </div>
       </details>
       <details>
         <summary>Bagaimana memindahkan tierlist ke perangkat lain?</summary>
-        <p>Klik Export di perangkat lama untuk mendapatkan file JSON, lalu klik Import di perangkat baru dan pilih file
-          itu. Hasil import selalu menjadi tierlist baru, jadi tidak akan menimpa yang sudah ada.</p>
+        <div class="faq-body">
+          <p>Klik Export di perangkat lama untuk mendapatkan file JSON, lalu klik Import di perangkat baru dan pilih file
+            itu. Hasil import selalu menjadi tierlist baru, jadi tidak akan menimpa yang sudah ada.</p>
+        </div>
       </details>
       <details>
         <summary>Apakah gratis?</summary>
-        <p>Gratis. Tidak ada iklan dan tidak ada pelacak dari sisiku.</p>
+        <div class="faq-body">
+          <p>Gratis. Tidak ada iklan dan tidak ada pelacak dari sisiku.</p>
+        </div>
       </details>
       <details>
         <summary>Berapa banyak gambar dan tier yang bisa dipakai?</summary>
-        <p>Aplikasinya sendiri tidak membatasi. Batasnya ada di ruang penyimpanan browser-mu. Gambar biasa dikecilkan
-          otomatis (sisi terpanjang 400 px) supaya hemat tempat, dan saat export PNG, tierlist yang panjang dipecah jadi
-          beberapa file.</p>
+        <div class="faq-body">
+          <p>Aplikasinya sendiri tidak membatasi. Batasnya ada di ruang penyimpanan browser-mu. Gambar biasa dikecilkan
+            otomatis (sisi terpanjang 400 px) supaya hemat tempat, dan saat export PNG, tierlist yang panjang dipecah jadi
+            beberapa file.</p>
+        </div>
       </details>
       <details>
         <summary>Apakah gambar GIF dan slideshow didukung?</summary>
-        <p>Didukung penuh. GIF tetap bergerak di tierlist, dan kamu juga bisa memasukkan beberapa gambar ke dalam satu
-          item
-          agar berganti-ganti otomatis seperti slideshow. Saat export PNG, frame yang sedang aktif atau utama yang akan
-          digambar.</p>
+        <div class="faq-body">
+          <p>Didukung penuh. GIF tetap bergerak di tierlist, dan kamu juga bisa memasukkan beberapa gambar ke dalam satu
+            item
+            agar berganti-ganti otomatis seperti slideshow. Saat export PNG, frame yang sedang aktif atau utama yang akan
+            digambar.</p>
+        </div>
       </details>
     </section>
   </main>
@@ -293,6 +309,103 @@
           }
         }
       } catch (e) { /* gunakan tampilan fallback statis jika dibuka via file:// */ }
+    })();
+
+    // Animasi buka-tutup FAQ yang mulus (expand & collapse pakai Web Animations API)
+    document.querySelectorAll('#faq details').forEach(det => {
+      const sum = det.querySelector('summary');
+      const body = det.querySelector('.faq-body');
+      if (!sum || !body) return;
+      let anim = null;
+
+      sum.addEventListener('click', e => {
+        e.preventDefault();
+        if (anim) anim.cancel();
+
+        const isOpen = det.hasAttribute('open') && !det.classList.contains('is-closing');
+        if (isOpen) {
+          // Tutup dengan animasi mulus
+          const startH = body.offsetHeight;
+          det.classList.add('is-closing');
+          anim = body.animate(
+            [
+              { height: startH + 'px', opacity: 1 },
+              { height: '0px', opacity: 0 }
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+          anim.onfinish = () => {
+            det.removeAttribute('open');
+            det.classList.remove('is-closing');
+            anim = null;
+          };
+          anim.oncancel = () => {
+            det.classList.remove('is-closing');
+          };
+        } else {
+          // Buka dengan animasi mulus
+          det.classList.remove('is-closing');
+          det.setAttribute('open', '');
+          const endH = body.offsetHeight;
+          anim = body.animate(
+            [
+              { height: '0px', opacity: 0 },
+              { height: endH + 'px', opacity: 1 }
+            ],
+            { duration: 290, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+          anim.onfinish = () => { anim = null; };
+        }
+      });
+    });
+
+    // Animasi scroll-reveal bertahap saat elemen masuk ke layar
+    (() => {
+      const targets = document.querySelectorAll(
+        '#beda h2, #beda .sub, .cards .card, .sc-sec-head, .sc-featured, #faq h2, #faq .sub, #faq details'
+      );
+      targets.forEach((el, idx) => {
+        el.classList.add('reveal-on-scroll');
+        if (el.classList.contains('card')) {
+          const cardIdx = [...el.parentElement.children].indexOf(el);
+          el.style.transitionDelay = (cardIdx * 55) + 'ms';
+        } else if (el.tagName === 'DETAILS') {
+          const faqIdx = [...el.parentElement.querySelectorAll('details')].indexOf(el);
+          el.style.transitionDelay = Math.min(faqIdx * 35, 210) + 'ms';
+        }
+      });
+
+      if (!('IntersectionObserver' in window)) {
+        targets.forEach(el => el.classList.add('in-view'));
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(ent => {
+          if (ent.isIntersecting) {
+            ent.target.classList.add('in-view');
+            io.unobserve(ent.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+
+      targets.forEach(el => io.observe(el));
+    })();
+
+    // Efek gelombang slideshow lembut (wavy) pada mockup hero setiap beberapa detik
+    (() => {
+      const rows = [...document.querySelectorAll('.mock .mrow')];
+      if (!rows.length) return;
+      setInterval(() => {
+        rows.forEach(row => {
+          const tiles = [...row.querySelectorAll('i')];
+          tiles.forEach((tile, i) => {
+            setTimeout(() => {
+              tile.classList.add('mock-wave');
+              setTimeout(() => tile.classList.remove('mock-wave'), 1400);
+            }, i * 240);
+          });
+        });
+      }, 6500);
     })();
   </script>
 </body>

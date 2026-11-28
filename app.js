@@ -3137,6 +3137,14 @@ function applyViewOnlyUI() {
     document.getElementById('backupInfo').hidden = viewOnly;
     document.getElementById('status').hidden = viewOnly;
     document.getElementById('usage').hidden = viewOnly;
+    const btnEmpty = document.getElementById('btnFilterEmpty');
+    if (btnEmpty) {
+        btnEmpty.hidden = viewOnly;
+        if (viewOnly && filterEmptyProps) {
+            filterEmptyProps = false;
+            btnEmpty.classList.remove('active');
+        }
+    }
     const descPanel = document.getElementById('descPanel');
     const descEl = document.getElementById('listDesc');
     const descTb = document.getElementById('descToolbar');
@@ -3144,8 +3152,8 @@ function applyViewOnlyUI() {
     const descGripEl = document.getElementById('descGrip');
     descEl.contentEditable = viewOnly ? 'false' : 'true';
     descTb.hidden = viewOnly;
-    if (descHint) descHint.textContent = viewOnly ? 'Klik untuk lipat / buka catatan' : 'Klik untuk lipat / buka · tarik garis bawah untuk perbesar';
-    if (descGripEl) descGripEl.hidden = viewOnly;
+    if (descHint) descHint.textContent = 'Klik untuk lipat / buka · tarik garis bawah untuk perbesar';
+    if (descGripEl) descGripEl.hidden = false;
     descPanel.hidden = viewOnly && !getDescPlainText();
 }
 
