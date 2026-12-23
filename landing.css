@@ -28,7 +28,7 @@ html {
   scroll-padding-top: 72px;
 }
 
-/* Variasi background: berlapis cahaya ambient biru/indigo lembut di beberapa titik halaman (bukan pattern) */
+/* Variasi background: berlapis cahaya ambient biru/indigo lembut di beberapa titik halaman */
 body {
   margin: 0;
   color: var(--text);
@@ -37,9 +37,9 @@ body {
   background-color: var(--bg);
   background-image:
     radial-gradient(1050px 520px at 50% -110px, rgba(77, 141, 255, 0.2), transparent 70%),
-    radial-gradient(760px 520px at 10% 36%, rgba(45, 95, 215, 0.1), transparent 72%),
-    radial-gradient(820px 560px at 90% 68%, rgba(77, 166, 255, 0.09), transparent 72%),
-    radial-gradient(900px 420px at 50% 100%, rgba(56, 110, 220, 0.08), transparent 70%);
+    radial-gradient(760px 520px at 10% 30%, rgba(45, 95, 215, 0.1), transparent 72%),
+    radial-gradient(820px 560px at 90% 58%, rgba(77, 166, 255, 0.09), transparent 72%),
+    radial-gradient(900px 460px at 50% 96%, rgba(56, 110, 220, 0.1), transparent 70%);
   background-attachment: scroll;
 }
 
@@ -47,6 +47,7 @@ a {
   color: inherit;
 }
 
+/* ---- Header / Navbar (dengan penghubung PE-Lab terintegrasi rapi) ---- */
 .nav {
   position: sticky;
   top: 0;
@@ -54,10 +55,18 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px max(24px, calc((100% - 1040px) / 2));
-  background: rgba(7, 11, 20, 0.82);
+  gap: 16px;
+  padding: 11px max(24px, calc((100% - 1060px) / 2));
+  background: rgba(7, 11, 20, 0.84);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .brand {
@@ -67,6 +76,7 @@ a {
   font-weight: 700;
   text-decoration: none;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .brand-icon {
@@ -74,6 +84,57 @@ a {
   height: 24px;
   border-radius: 5px;
   object-fit: contain;
+}
+
+.nav-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex: none;
+}
+
+.nav-pelab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: rgba(16, 24, 41, 0.78);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.18s var(--ease-spring), border-color 0.18s, background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.nav-pelab:hover {
+  transform: translateY(-1px);
+  background: var(--panel-hover);
+  border-color: rgba(77, 141, 255, 0.55);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(77, 141, 255, 0.15);
+}
+
+.pelab-icon {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex: none;
+}
+
+.pelab-ext {
+  opacity: 0.55;
+  transition: transform 0.18s var(--ease-spring), opacity 0.18s;
+}
+
+.nav-pelab:hover .pelab-ext {
+  opacity: 1;
+  transform: translate(1px, -1px);
 }
 
 .navlinks {
@@ -97,6 +158,7 @@ a {
   color: #fff;
 }
 
+/* ---- Buttons ---- */
 .btn {
   display: inline-block;
   padding: 11px 22px;
@@ -139,71 +201,18 @@ a {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
+/* ---- Hero ---- */
 .hero {
-  max-width: 1040px;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 64px 24px 48px;
+  padding: 72px 24px 36px;
   text-align: center;
-}
-
-/* Badge penghubung PE-Lab di atas Hero */
-.pelab-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  padding: 5px 13px 5px 6px;
-  border-radius: 999px;
-  background: rgba(16, 24, 41, 0.82);
-  border: 1px solid var(--border);
-  border-top-color: var(--border-light);
-  color: var(--muted);
-  font-size: 12.5px;
-  text-decoration: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  transition: transform 0.2s var(--ease-spring), border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s;
-  animation: heroFadeUp 0.5s var(--ease-out) both;
-}
-
-.pelab-pill strong {
-  color: var(--text);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.pelab-pill:hover {
-  transform: translateY(-2px);
-  background: var(--panel-hover);
-  border-color: rgba(77, 141, 255, 0.55);
-  color: var(--text);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 18px rgba(77, 141, 255, 0.16);
-}
-
-.pelab-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
-  flex: none;
-}
-
-.pelab-ext {
-  opacity: 0.6;
-  transition: transform 0.18s var(--ease-spring), opacity 0.18s;
-}
-
-.pelab-pill:hover .pelab-ext {
-  opacity: 1;
-  transform: translate(1px, -1px);
 }
 
 .eyebrow {
   margin: 0 0 12px;
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
@@ -217,7 +226,7 @@ a {
 }
 
 .lead {
-  max-width: 560px;
+  max-width: 600px;
   margin: 20px auto 0;
   font-size: 18px;
   color: var(--muted);
@@ -231,10 +240,10 @@ a {
   margin-top: 32px;
 }
 
-/* Mockup interaktif dengan animasi hover yang dikembalikan */
+/* ---- Mockup Interaktif Hero ---- */
 .mock {
   max-width: 650px;
-  margin: 54px auto 0;
+  margin: 50px auto 0;
   padding: 12px;
   text-align: left;
   background: var(--panel2);
@@ -267,11 +276,17 @@ a {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent);
+  flex: none;
 }
 
 .m-dot.soft {
   background: #355085;
   box-shadow: none;
+}
+
+.m-dot.gold {
+  background: #f6c94c;
+  box-shadow: 0 0 8px rgba(246, 201, 76, 0.75);
 }
 
 .m-label {
@@ -318,6 +333,7 @@ a {
   flex: none;
   color: #111;
   font-size: 18px;
+  border-radius: 9px 0 0 9px;
 }
 
 .mrow i {
@@ -378,10 +394,6 @@ a {
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
-.mrow b {
-  border-radius: 9px 0 0 9px;
-}
-
 /* Efek gelombang slideshow (wavy) pada kotak mockup hero — fade in & fade out mulus tanpa patah */
 @keyframes mockWavePulse {
   0% {
@@ -400,6 +412,49 @@ a {
 
 .mrow i.mock-wave {
   animation: mockWavePulse 2.1s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Strip Use-Case di bawah Hero */
+.usecase-strip {
+  margin: 34px auto 0;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: heroFadeUp 0.7s var(--ease-out) 0.32s both;
+}
+
+.uc-label {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.uc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.uc-pill {
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(16, 24, 41, 0.72);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: border-color 0.18s, color 0.18s, background 0.18s, transform 0.18s var(--ease-spring);
+}
+
+.uc-pill:hover {
+  color: var(--text);
+  background: var(--panel-hover);
+  border-color: rgba(77, 141, 255, 0.45);
+  transform: translateY(-1px);
 }
 
 /* Animasi masuk halaman (Hero entrance) */
@@ -447,35 +502,316 @@ a {
   transform: translateY(0);
 }
 
+/* ---- Main & Sections ---- */
 main {
-  max-width: 1040px;
+  max-width: 1060px;
   margin: 0 auto;
   padding: 0 24px;
 }
 
 section {
-  padding: 56px 0 8px;
+  padding: 64px 0 8px;
 }
 
 section h2 {
   margin: 0 0 8px;
-  font-size: 28px;
+  font-size: clamp(24px, 3.6vw, 30px);
   letter-spacing: -0.02em;
 }
 
 .sub {
   margin: 0 0 28px;
   color: var(--muted);
+  max-width: 680px;
 }
 
+/* ---- 3-Video Feature Showcase (Zig-Zag) ---- */
+.demo-sec .sec-head {
+  margin-bottom: 36px;
+}
+
+.demo-sec .sec-head .eyebrow {
+  margin-bottom: 8px;
+}
+
+.demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+.demo-row {
+  display: grid;
+  grid-template-columns: 1.18fr 0.92fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.demo-row.reverse .demo-media {
+  order: 2;
+}
+
+.demo-row.reverse .demo-copy {
+  order: 1;
+}
+
+.vid-frame {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-top-color: var(--border-light);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: transform 0.26s var(--ease-out), border-color 0.24s, box-shadow 0.26s;
+}
+
+.vid-frame:hover {
+  transform: translateY(-3px);
+  border-color: rgba(77, 141, 255, 0.55);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.62), 0 0 26px rgba(77, 141, 255, 0.16);
+}
+
+.vid-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  background: rgba(11, 16, 29, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.vid-bar-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.vid-peek-hint {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(77, 141, 255, 0.14);
+  color: #8cc0ff;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 0.18s, color 0.18s;
+}
+
+.vid-frame:hover .vid-peek-hint {
+  background: var(--accent);
+  color: #070b14;
+}
+
+.demo-vid {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #070b14;
+}
+
+.demo-step {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.demo-step.gold {
+  color: #f6c94c;
+}
+
+.demo-copy h3 {
+  margin: 0 0 12px;
+  font-size: clamp(20px, 2.6vw, 25px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.demo-copy p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.62;
+}
+
+.demo-copy code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(77, 141, 255, 0.14);
+  border: 1px solid rgba(77, 141, 255, 0.25);
+  color: var(--text);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.demo-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-points li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13.5px;
+  color: var(--text);
+  opacity: 0.9;
+}
+
+.demo-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.demo-row.reverse .demo-points li::before {
+  background: #f6c94c;
+  box-shadow: 0 0 8px rgba(246, 201, 76, 0.7);
+}
+
+/* ---- Center Peek Modal untuk Video (tidak fullscreen agar video tetap tajam) ---- */
+.peek-back {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 7, 14, 0.78);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.peek-back[hidden] {
+  display: none !important;
+}
+
+.peek-back.open {
+  opacity: 1;
+}
+
+.peek-back.closing {
+  opacity: 0;
+}
+
+.peek-card {
+  width: min(860px, 92vw);
+  background: var(--panel2);
+  border: 1px solid rgba(77, 141, 255, 0.42);
+  border-top-color: var(--border-light);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 36px rgba(77, 141, 255, 0.16);
+  transform: scale(0.94) translateY(8px);
+  transition: transform 0.24s var(--ease-spring);
+}
+
+.peek-back.open .peek-card {
+  transform: scale(1) translateY(0);
+}
+
+.peek-back.closing .peek-card {
+  transform: scale(0.95) translateY(6px);
+}
+
+.peek-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  background: rgba(11, 16, 29, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.peek-head h3 {
+  margin: 0 0 2px;
+  font-size: 16px;
+}
+
+.peek-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.peek-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.peek-close:hover {
+  background: var(--panel-hover);
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+
+.peek-stage {
+  background: #060912;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.peek-stage video {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  background: #060912;
+}
+
+/* ---- Kartu Fitur Pelengkap (4 kartu compact) ---- */
 .cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
 }
 
+.cards.cards-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .card {
-  padding: 20px;
+  padding: 20px 22px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-top-color: var(--border-light);
@@ -502,7 +838,7 @@ section h2 {
   color: var(--muted);
 }
 
-/* Showcase — Featured Spotlight Card (Lebih Menonjol) */
+/* ---- Showcase — Featured Spotlight Card ---- */
 .sc-sec-head {
   margin-bottom: 24px;
 }
@@ -635,7 +971,6 @@ section h2 {
   border-radius: 12px;
 }
 
-/* Kotak Pratinjau Visual di Kanan Kartu Showcase */
 .sc-preview {
   position: relative;
   z-index: 1;
@@ -726,6 +1061,7 @@ section h2 {
   font-weight: 700;
 }
 
+/* ---- FAQ ---- */
 details {
   margin-bottom: 10px;
   background: var(--panel);
@@ -740,7 +1076,6 @@ details:hover {
   border-color: rgba(77, 141, 255, 0.32);
 }
 
-/* Highlight saat FAQ terbuka: kalem & rapi, tidak mengubah warna seluruh kotak jadi mencolok */
 details[open]:not(.is-closing) {
   background: var(--panel);
   border-color: rgba(77, 141, 255, 0.28);
@@ -804,16 +1139,67 @@ details p {
   color: var(--muted);
 }
 
-/* Footer: Tengah-tengah (Rapi, berisi, tapi tidak berlebihan) */
+/* ---- Final CTA Penutup ---- */
+.final-cta-sec {
+  padding-top: 64px;
+}
+
+.final-cta {
+  position: relative;
+  text-align: center;
+  padding: 48px 28px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(20, 32, 58, 0.9) 0%, rgba(12, 19, 35, 0.94) 100%);
+  border: 1px solid rgba(77, 141, 255, 0.36);
+  border-top-color: rgba(140, 190, 255, 0.42);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), 0 0 36px rgba(77, 141, 255, 0.12);
+  overflow: hidden;
+}
+
+.final-cta-glow {
+  position: absolute;
+  left: 50%;
+  top: -140px;
+  transform: translateX(-50%);
+  width: 480px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(77, 141, 255, 0.24) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.final-cta .eyebrow,
+.final-cta h2,
+.final-cta .sub,
+.final-cta .cta {
+  position: relative;
+  z-index: 1;
+}
+
+.final-cta h2 {
+  font-size: clamp(24px, 4vw, 34px);
+  margin-bottom: 10px;
+}
+
+.final-cta .sub {
+  margin: 0 auto;
+  max-width: 540px;
+}
+
+.final-cta .cta {
+  margin-top: 26px;
+}
+
+/* ---- Footer ---- */
 .site-footer {
-  margin-top: 80px;
+  margin-top: 76px;
   padding: 36px 24px 32px;
   background: rgba(12, 18, 32, 0.75);
   border-top: 1px solid var(--border);
 }
 
 .footer-inner {
-  max-width: 1040px;
+  max-width: 1060px;
   margin: 0 auto;
 }
 
@@ -843,7 +1229,7 @@ details p {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 14px;
 }
 
 .footer-nav {
@@ -851,6 +1237,7 @@ details p {
   align-items: center;
   gap: 16px;
   font-size: 13.5px;
+  margin-right: 4px;
 }
 
 .footer-nav a {
@@ -918,8 +1305,19 @@ details p {
   color: var(--accent);
 }
 
-@media (max-width: 760px) {
-  .cards {
+@media (max-width: 820px) {
+  .demo-row {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .demo-row.reverse .demo-media,
+  .demo-row.reverse .demo-copy {
+    order: initial;
+  }
+
+  .cards,
+  .cards.cards-4 {
     grid-template-columns: 1fr;
   }
 
@@ -936,9 +1334,24 @@ details p {
     padding-top: 48px;
   }
 
+  .final-cta {
+    padding: 36px 20px;
+  }
+
   .footer-top,
   .footer-bottom {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-sep,
+  .nav-pelab span {
+    display: none;
+  }
+
+  .nav-pelab {
+    padding: 4px;
   }
 }

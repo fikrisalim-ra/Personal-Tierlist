@@ -6,22 +6,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Personal Tierlist</title>
   <meta name="description"
-    content="Tierlist sekaligus dokumentasi pribadi yang tersimpan di browser. Tanpa akun, tanpa server, gambar tinggal diseret.">
+    content="Tempat arsip dan dokumentasi visual berformat tierlist yang dipersonalisasi. Tersimpan lokal di browser, tanpa akun, tanpa server.">
   <meta name="theme-color" content="#070b14">
-  <link rel="icon" type="image/png" href="Personal%20Tierlist%20favicon-02.png">
-  <link rel="stylesheet" href="theme.css?v=19">
-  <link rel="stylesheet" href="landing.css?v=19">
+  <link rel="icon" type="image/png" href="Asset/Personal%20Tierlist%20favicon-02.png">
+  <link rel="stylesheet" href="theme.css?v=20">
+  <link rel="stylesheet" href="landing.css?v=20">
 </head>
 
 <body>
 
   <nav class="nav">
-    <a class="brand" href="#atas">
-      <img src="Personal%20Tierlist%20favicon-02.png" alt="" class="brand-icon">
-      <span>Personal Tierlist</span>
-    </a>
+    <div class="nav-left">
+      <a class="brand" href="#atas">
+        <img src="Asset/Personal%20Tierlist%20favicon-02.png" alt="" class="brand-icon">
+        <span>Personal Tierlist</span>
+      </a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a class="nav-pelab" href="https://fikrisalim-ra.github.io/PE-LAB/" target="_blank" rel="noopener noreferrer"
+        title="Bagian dari ekosistem PE-Lab (buka di tab baru)">
+        <img src="Asset/Mornye-PE-Lab.avif" alt="PE-Lab" class="pelab-icon">
+        <span>PE-Lab</span>
+        <svg class="pelab-ext" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          <polyline points="15 3 21 3 21 9" />
+          <line x1="10" y1="14" x2="21" y2="3" />
+        </svg>
+      </a>
+    </div>
     <div class="navlinks">
-      <a href="#beda">Bedanya</a>
+      <a href="#demo">Fitur</a>
       <a href="#showcase">Tierlist-ku</a>
       <a href="#faq">FAQ</a>
       <a class="btn small" href="app.html">Buka tierlist</a>
@@ -29,17 +43,6 @@
   </nav>
 
   <header class="hero" id="atas">
-    <a class="pelab-pill" href="https://fikrisalim-ra.github.io/PE-LAB/" target="_blank" rel="noopener noreferrer"
-      title="Kunjungi PE-Lab di tab baru">
-      <img src="Mornye-PE-Lab.avif" alt="PE-Lab" class="pelab-icon">
-      <span>Bagian dari <strong>PE-Lab</strong></span>
-      <svg class="pelab-ext" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-        <polyline points="15 3 21 3 21 9" />
-        <line x1="10" y1="14" x2="21" y2="3" />
-      </svg>
-    </a>
     <p class="eyebrow">Ceritanya ini</p>
     <h1>Personal Tierlist</h1>
     <p class="lead">Tempat arsip dan dokumentasi hal yang ingin kau abadikan dengan format Tierlist yang
@@ -68,42 +71,180 @@
       <div class="mrow"><b style="background:#6fbf5f">C</b><i></i><i></i><i class="has-p"
           data-tip="Someone · Some series"></i><i></i></div>
     </div>
+
+    <!-- Strip use-case: ide dokumentasi apa saja yang bisa diarsipkan -->
+    <div class="usecase-strip" aria-label="Contoh kegunaan Personal Tierlist">
+      <span class="uc-label">Cocok untuk arsip:</span>
+      <div class="uc-pills">
+        <span class="uc-pill">Karakter Game &amp; Anime</span>
+        <span class="uc-pill">Film &amp; Series</span>
+        <span class="uc-pill">Game yang Sudah Tamat</span>
+        <span class="uc-pill">Album &amp; Musik</span>
+        <span class="uc-pill">Kuliner &amp; Kafe Favorit</span>
+        <span class="uc-pill">Momen &amp; Memori</span>
+      </div>
+    </div>
   </header>
 
   <main>
+    <!-- Bagian Utama: 3 Video Showcase Dokumentasi & Personalisasi -->
+    <section id="demo" class="demo-sec">
+      <div class="sec-head">
+        <p class="eyebrow">ARSIP &amp; DOKUMENTASI VISUAL</p>
+        <h2>Lebih dari sekadar ranking, ini ruang arsip pribadimu</h2>
+        <p class="sub">Personal Tierlist dirancang supaya setiap gambar yang kamu susun punya cerita, konteks, dan
+          tetap gampang dibaca ulang kapan saja.</p>
+      </div>
+
+      <div class="demo-list">
+        <!-- Video #1: Properti / Dokumentasi -->
+        <article class="demo-row">
+          <div class="demo-media">
+            <button type="button" class="vid-frame" data-peek-title="Dokumentasi & Properti per Item"
+              data-peek-sub="Isi nama, seri, alasan, hingga kutipan favorit di setiap gambar — langsung terbaca saat di-hover."
+              data-peek-src="Asset/Personal%20Tierlist%20%231%20Properti.mp4" aria-label="Perbesar video fitur properti">
+              <div class="vid-bar">
+                <span class="m-dot"></span>
+                <span class="m-dot soft"></span>
+                <span class="vid-bar-title">Properti &amp; Catatan Item</span>
+                <span class="vid-peek-hint">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 3 21 3 21 9" />
+                    <polyline points="9 21 3 21 3 15" />
+                    <line x1="21" y1="3" x2="14" y2="10" />
+                    <line x1="3" y1="21" x2="10" y2="14" />
+                  </svg>
+                  Perbesar
+                </span>
+              </div>
+              <video class="demo-vid" muted loop playsinline preload="metadata">
+                <source src="Asset/Personal%20Tierlist%20%231%20Properti.mp4" type="video/mp4">
+              </video>
+            </button>
+          </div>
+          <div class="demo-copy">
+            <span class="demo-step">01 · DOKUMENTASI TIAP ITEM</span>
+            <h3>Bukan cuma gambar di kotak, tapi buku catatan visual</h3>
+            <p>Setiap item bisa kamu beri properti bebas sesuka hati — mulai dari nama, asal seri, alasan suka, sampai
+              kutipan panjang yang ingin dikenang. Cukup arahkan kursor, seluruh catatannya langsung muncul rapi
+              seperti tooltip item di game.</p>
+            <ul class="demo-points">
+              <li>Klik dan ketik langsung dengan autocomplete cepat (<code>Tab</code>)</li>
+              <li>Bebas tambah &amp; atur urutan properti sesuai gaya dokumentasimu</li>
+              <li>Mendukung banyak gambar dalam 1 kotak (slideshow) &amp; atur crop</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Video #2: Linked Item -->
+        <article class="demo-row reverse">
+          <div class="demo-media">
+            <button type="button" class="vid-frame" data-peek-title="Linked Item & Benang Emas"
+              data-peek-sub="Satu item yang sama bisa tampil di lebih dari satu tier dengan catatan 100% sinkron."
+              data-peek-src="Asset/Personal%20Tierlist%20%232%20Fitur%20Linked%20Item.mp4"
+              aria-label="Perbesar video fitur linked item">
+              <div class="vid-bar">
+                <span class="m-dot gold"></span>
+                <span class="m-dot soft"></span>
+                <span class="vid-bar-title">Linked Item</span>
+                <span class="vid-peek-hint">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 3 21 3 21 9" />
+                    <polyline points="9 21 3 21 3 15" />
+                    <line x1="21" y1="3" x2="14" y2="10" />
+                    <line x1="3" y1="21" x2="10" y2="14" />
+                  </svg>
+                  Perbesar
+                </span>
+              </div>
+              <video class="demo-vid" muted loop playsinline preload="metadata">
+                <source src="Asset/Personal%20Tierlist%20%232%20Fitur%20Linked%20Item.mp4" type="video/mp4">
+              </video>
+            </button>
+          </div>
+          <div class="demo-copy">
+            <span class="demo-step gold">02 · PERSONAL &amp; FLEKSIBEL</span>
+            <h3>Satu item cocok di dua kategori? Tautkan saja</h3>
+            <p>Kadang satu karakter atau item tidak pas kalau dipaksa cuma masuk ke satu baris tier. Tahan
+              <code>Alt</code> saat menyeretnya ke tier lain — item yang sama akan tampil di kedua tier sekaligus dengan
+              isi catatan yang selalu sinkron, dihubungkan benang emas saat di-hover.</p>
+            <ul class="demo-points">
+              <li>Edit catatan di satu salinan, salinan lainnya otomatis ikut berubah</li>
+              <li>Tidak menggandakan file gambar, jadi ukuran arsip tetap ringan</li>
+              <li>Sorotan &amp; benang emas langsung menandai posisi pasangannya</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Video #3: Search -->
+        <article class="demo-row">
+          <div class="demo-media">
+            <button type="button" class="vid-frame" data-peek-title="Pencarian Instan di Seluruh Arsip"
+              data-peek-sub="Ketik nama seri, karakter, atau kata kunci apa saja untuk langsung menyorot item yang cocok."
+              data-peek-src="Asset/Personal%20Tierlist%20%233%20Search.mp4"
+              aria-label="Perbesar video fitur pencarian">
+              <div class="vid-bar">
+                <span class="m-dot"></span>
+                <span class="m-dot soft"></span>
+                <span class="vid-bar-title">Cari Properti (Ctrl + K)</span>
+                <span class="vid-peek-hint">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 3 21 3 21 9" />
+                    <polyline points="9 21 3 21 3 15" />
+                    <line x1="21" y1="3" x2="14" y2="10" />
+                    <line x1="3" y1="21" x2="10" y2="14" />
+                  </svg>
+                  Perbesar
+                </span>
+              </div>
+              <video class="demo-vid" muted loop playsinline preload="metadata">
+                <source src="Asset/Personal%20Tierlist%20%233%20Search.mp4" type="video/mp4">
+              </video>
+            </button>
+          </div>
+          <div class="demo-copy">
+            <span class="demo-step">03 · MUDAH DIBACA ULANG</span>
+            <h3>Arsip ratusan item pun tetap instan ditemukan</h3>
+            <p>Inti dari dokumentasi adalah kemudahan saat dibuka kembali di masa depan. Tekan <code>Ctrl + K</code>,
+              ketik judul game, seri anime, atau kata kunci apa saja dari propertimu — semua item yang cocok langsung
+              disorot sementara sisanya meredup.</p>
+            <ul class="demo-points">
+              <li>Pencarian real-time mencakup judul maupun isi catatan properti</li>
+              <li>Tetap mendeteksi item di dalam baris tier yang sedang dilipat</li>
+              <li>Ada tombol filter khusus untuk mencari item yang belum diisi catatan</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Fitur Pelengkap (Ringkas 4 kartu, tidak mengulang isi video) -->
     <section id="beda">
-      <h2>Kenapa bikin sendiri</h2>
-      <p class="sub">Ada banyak tempat bikin tierlist. Ini versi yang kubuat supaya pas dengan caraku mengisinya sebagai
-        dokumentasi pribadi.</p>
-      <div class="cards">
+      <h2>Dirancang nyaman untuk dipakai jangka panjang</h2>
+      <p class="sub">Beberapa detail pelengkap yang bikin pengalaman mengisi dan merawat arsip tetap ringan.</p>
+      <div class="cards cards-4">
         <div class="card">
-          <h3>Seret langsung &amp; atur crop</h3>
-          <p>Banyak gambar sekaligus langsung jatuh ke tier. Posisi dan zoom gambar di dalam kotak juga bisa digeser
-            sesuka hati.</p>
+          <h3>Slideshow &amp; atur crop bebas</h3>
+          <p>Satu item punya banyak gambar? Gabungkan jadi satu kotak slideshow tanpa bikin baris penuh, plus geser
+            posisi &amp; zoom crop tanpa memotong file aslinya.</p>
         </div>
         <div class="card">
-          <h3>Slideshow dalam 1 item</h3>
-          <p>Satu karakter atau item punya banyak gambar? Gabungkan jadi satu kotak slideshow tanpa bikin penuh baris
-            tier.</p>
+          <h3>100% lokal di browsermu</h3>
+          <p>Tanpa daftar, tanpa login, tanpa upload ke server mana pun. Semua gambar dan susunan tersimpan langsung di
+            perangkat yang kamu pakai.</p>
         </div>
         <div class="card">
-          <h3>Boleh panjang banget</h3>
-          <p>Ratusan tier pun aman. Saat drag gambar ke tepi layar otomatis ikut scroll, tier bisa dilipat dari navbar,
-            dan dicari.</p>
-        </div>
-        <div class="card">
-          <h3>Catatan per gambar</h3>
-          <p>Tiap gambar bisa diberi properti sendiri, langsung klik dan ketik. Muncul saat di-hover seperti info item
-            di game.</p>
+          <h3>Export PNG &amp; backup JSON</h3>
+          <p>Simpan tierlist jadi gambar PNG siap pamer (otomatis dipecah jika sangat panjang), atau export satu file
+            JSON untuk dipindah ke perangkat lain.</p>
         </div>
         <div class="card">
           <h3>Ukuran &amp; rasio fleksibel</h3>
-          <p>Bisa pilih tampilan gambar kotak (1:1), poster (3:4), atau lebar (16:9), plus opsional menampilkan label
-            nama di gambar.</p>
-        </div>
-        <div class="card">
-          <h3>Dibawa kemana-mana</h3>
-          <p>Export jadi PNG untuk dipamerkan, atau file JSON sebagai cadangan yang bisa dibuka lagi kapan saja.</p>
+          <p>Pilih tampilan kotak (1:1), poster (3:4), atau lebar (16:9), lipat tier dari navbar, dan seret item bebas
+            sambil menggunakan scroll wheel.</p>
         </div>
       </div>
     </section>
@@ -112,8 +253,9 @@
       <div class="sc-sec-head">
         <p class="eyebrow sc-eyebrow">KOLEKSI &amp; ARSIP PRIBADI</p>
         <h2>Tierlist-ku</h2>
-        <p class="sub">Tierlist pribadi yang sudah kubuat dan kupajang di sini. Bisa dibuka siapa saja untuk melihat
-          susunan tier dan membaca catatan tiap itemnya dalam <strong>Mode Lihat Saja (View-Only)</strong>.</p>
+        <p class="sub">Contoh arsip nyata yang sudah kubuat dan kupajang di sini. Bisa dibuka siapa saja untuk melihat
+          susunan tier, efek benang emas, dan membaca catatan tiap itemnya dalam <strong>Mode Lihat Saja
+            (View-Only)</strong>.</p>
       </div>
 
       <div class="sc-featured">
@@ -180,78 +322,63 @@
       </div>
     </section>
 
+    <!-- FAQ Ringkas (5 pertanyaan paling krusial soal privasi & penyimpanan lokal) -->
     <section id="faq">
       <h2>FAQ</h2>
-      <p class="sub">Pertanyaan yang paling sering muncul seputar cara kerja aplikasi ini.</p>
+      <p class="sub">Hal-hal paling penting seputar penyimpanan lokal, privasi, dan backup arsipmu.</p>
 
-      <details>
-        <summary>Apa bedanya dengan Tiermaker?</summary>
-        <div class="faq-body">
-          <p>Aku bikin ini karena di tempat lain aku harus memilih gambar satu per satu dan susah menghapus gambar yang
-            salah. Di sini gambar diseret langsung dari komputer, bisa diatur posisi crop-nya, bisa digabung jadi
-            slideshow,
-            dan tiap gambar punya catatan sendiri. Ini juga lebih personal: tierlist milikku, tersimpan di browserku.
-          </p>
-        </div>
-      </details>
-      <details>
-        <summary>Apakah perlu membuat akun?</summary>
-        <div class="faq-body">
-          <p>Tidak. Tidak ada daftar, tidak ada login. Buka, lalu langsung pakai.</p>
-        </div>
-      </details>
       <details>
         <summary>Di mana data saya disimpan? Apakah ada yang bisa melihat gambar saya?</summary>
         <div class="faq-body">
-          <p>Semuanya tersimpan di browser kamu sendiri, di perangkat yang kamu pakai. Gambar dan tierlist tidak dikirim
-            ke server mana pun. Situs ini di-host di GitHub Pages, jadi GitHub bisa mencatat kunjungan ke halaman
-            seperti
-            situs web lain pada umumnya, tapi isi tierlist-mu tidak pernah sampai ke sana.</p>
+          <p>Semuanya tersimpan di browser kamu sendiri, di perangkat yang kamu pakai. Gambar dan isi tierlist tidak
+            pernah dikirim ke server mana pun, jadi hanya kamu yang bisa melihatnya.</p>
         </div>
       </details>
       <details>
         <summary>Bagaimana kalau saya membersihkan data browser atau ganti perangkat?</summary>
         <div class="faq-body">
-          <p>Tierlist-nya ikut hilang, karena datanya memang hanya ada di browser itu. Karena itu ada tombol Export dan
-            pengingat backup di bagian atas. Biasakan export setelah selesai mengedit, dan simpan filenya di tempat
-            lain.
-          </p>
+          <p>Tierlist-nya ikut hilang karena datanya memang hanya ada di browser tersebut. Karena itu tersedia tombol
+            Export dan pengingat backup di bagian atas aplikasi — biasakan export file JSON setelah selesai mengedit
+            untuk cadangan.</p>
         </div>
       </details>
       <details>
-        <summary>Bagaimana memindahkan tierlist ke perangkat lain?</summary>
+        <summary>Bagaimana memindahkan arsip tierlist ke perangkat lain?</summary>
         <div class="faq-body">
-          <p>Klik Export di perangkat lama untuk mendapatkan file JSON, lalu klik Import di perangkat baru dan pilih
-            file
-            itu. Hasil import selalu menjadi tierlist baru, jadi tidak akan menimpa yang sudah ada.</p>
+          <p>Klik Export di perangkat lama untuk mengunduh satu file JSON, lalu klik Import di perangkat baru dan pilih
+            file tersebut. Hasil import selalu menjadi tierlist baru, jadi tidak akan menimpa yang sudah ada.</p>
         </div>
       </details>
       <details>
-        <summary>Apakah gratis?</summary>
+        <summary>Apakah gratis dan perlu bikin akun?</summary>
         <div class="faq-body">
-          <p>Gratis dan tanpa iklan. Web ini cuma memakai Cloudflare Web Analytics (tanpa cookie) sekadar untuk
-            menghitung jumlah kunjungan halaman, tanpa mengintip atau menyimpan isi tierlist pribadimu.</p>
+          <p>Gratis, tanpa akun, dan tanpa iklan. Web ini hanya memakai Cloudflare Web Analytics (tanpa cookie) sekadar
+            untuk menghitung jumlah kunjungan halaman, tanpa mengintip atau menyimpan isi tierlist pribadimu.</p>
         </div>
       </details>
       <details>
-        <summary>Berapa banyak gambar dan tier yang bisa dipakai?</summary>
+        <summary>Berapa banyak gambar yang bisa dipakai, dan apakah GIF &amp; slideshow didukung?</summary>
         <div class="faq-body">
-          <p>Aplikasinya sendiri tidak membatasi. Batasnya ada di ruang penyimpanan browser-mu. Gambar biasa dikecilkan
-            otomatis (sisi terpanjang 400 px) supaya hemat tempat, dan saat export PNG, tierlist yang panjang dipecah
-            jadi
-            beberapa file.</p>
+          <p>Aplikasinya sendiri tidak membatasi; batasnya mengikuti ruang penyimpanan browser-mu. Gambar biasa
+            dikecilkan otomatis (sisi terpanjang 400 px) agar hemat tempat. GIF tetap bergerak dan satu item bisa
+            berisi banyak foto sebagai slideshow.</p>
         </div>
       </details>
-      <details>
-        <summary>Apakah gambar GIF dan slideshow didukung?</summary>
-        <div class="faq-body">
-          <p>Didukung penuh. GIF tetap bergerak di tierlist, dan kamu juga bisa memasukkan beberapa gambar ke dalam satu
-            item
-            agar berganti-ganti otomatis seperti slideshow. Saat export PNG, frame yang sedang aktif atau utama yang
-            akan
-            digambar.</p>
+    </section>
+
+    <!-- Final CTA sebelum Footer -->
+    <section class="final-cta-sec">
+      <div class="final-cta">
+        <div class="final-cta-glow" aria-hidden="true"></div>
+        <p class="eyebrow">SIAP BIKIN ARSIPMU SENDIRI?</p>
+        <h2>Mulai abadikan koleksimu dalam format tierlist</h2>
+        <p class="sub">Langsung pakai di browser tanpa bikin akun. Seret gambar pertamamu, isi catatannya, dan susun
+          sesuka hati.</p>
+        <div class="cta">
+          <a class="btn" href="app.html">Buka tierlist →</a>
+          <a class="btn ghost" href="app.html?view=showcase/tierlist-fikri.json">Lihat contoh tierlist-ku</a>
         </div>
-      </details>
+      </div>
     </section>
   </main>
 
@@ -260,7 +387,7 @@
       <div class="footer-top">
         <div class="footer-brand-wrap">
           <a class="brand" href="#atas">
-            <img src="Personal%20Tierlist%20favicon-02.png" alt="" class="brand-icon">
+            <img src="Asset/Personal%20Tierlist%20favicon-02.png" alt="" class="brand-icon">
             <span>Personal Tierlist</span>
           </a>
           <p class="footer-tagline">Tempat dokumentasi &amp; ranking pribadi langsung di browser. Tanpa akun, tanpa
@@ -269,14 +396,14 @@
 
         <div class="footer-right">
           <nav class="footer-nav">
-            <a href="#beda">Bedanya</a>
+            <a href="#demo">Fitur</a>
             <a href="#showcase">Tierlist-ku</a>
             <a href="#faq">FAQ</a>
             <a href="app.html">Buka tierlist</a>
           </nav>
           <a class="pelab-btn" href="https://fikrisalim-ra.github.io/PE-LAB/" target="_blank" rel="noopener noreferrer"
             title="Kunjungi PE-Lab di tab baru">
-            <img src="Mornye-PE-Lab.avif" alt="" class="pelab-btn-icon">
+            <img src="Asset/Mornye-PE-Lab.avif" alt="" class="pelab-btn-icon">
             <span>PE-Lab</span>
           </a>
           <a class="gh-btn" href="https://github.com/fikrisalim-ra" target="_blank" rel="noopener noreferrer">
@@ -295,6 +422,22 @@
       </div>
     </div>
   </footer>
+
+  <!-- Center Peek Modal untuk Video Demo (ukuran terkontrol agar video tetap tajam & tidak pecah seperti fullscreen) -->
+  <div id="vidPeekBack" class="peek-back" hidden role="dialog" aria-modal="true" aria-labelledby="peekTitle">
+    <div class="peek-card">
+      <div class="peek-head">
+        <div>
+          <h3 id="peekTitle"></h3>
+          <p id="peekSub"></p>
+        </div>
+        <button id="peekClose" type="button" class="peek-close" aria-label="Tutup pratinjau video">×</button>
+      </div>
+      <div class="peek-stage">
+        <video id="peekVideo" controls playsinline loop muted></video>
+      </div>
+    </div>
+  </div>
 
   <script>
     // Muat informasi & thumbnail pratinjau langsung dari showcase/tierlist-fikri.json
@@ -351,6 +494,78 @@
       } catch (e) { /* gunakan tampilan fallback statis jika dibuka via file:// */ }
     })();
 
+    // Auto-play video demo hanya saat terlihat di layar (hemat CPU & baterai) + Center Peek saat diklik
+    (() => {
+      const vids = [...document.querySelectorAll('.demo-vid')];
+      if (vids.length && 'IntersectionObserver' in window) {
+        const vio = new IntersectionObserver((entries) => {
+          entries.forEach(ent => {
+            if (ent.isIntersecting) {
+              ent.target.play().catch(() => { });
+            } else {
+              ent.target.pause();
+            }
+          });
+        }, { threshold: 0.25 });
+        vids.forEach(v => vio.observe(v));
+      } else {
+        vids.forEach(v => v.play().catch(() => { }));
+      }
+
+      const back = document.getElementById('vidPeekBack');
+      const peekVid = document.getElementById('peekVideo');
+      const peekTitle = document.getElementById('peekTitle');
+      const peekSub = document.getElementById('peekSub');
+      const peekClose = document.getElementById('peekClose');
+      let closeTimer = null;
+
+      function openPeek(frameBtn) {
+        const src = frameBtn.dataset.peekSrc;
+        if (!src) return;
+        clearTimeout(closeTimer);
+        peekTitle.textContent = frameBtn.dataset.peekTitle || '';
+        peekSub.textContent = frameBtn.dataset.peekSub || '';
+        const inlineVid = frameBtn.querySelector('video');
+        const resumeAt = inlineVid && Number.isFinite(inlineVid.currentTime) ? inlineVid.currentTime : 0;
+
+        if (peekVid.getAttribute('src') !== src) {
+          peekVid.src = src;
+        }
+        back.hidden = false;
+        back.classList.remove('closing');
+        requestAnimationFrame(() => back.classList.add('open'));
+        document.body.style.overflow = 'hidden';
+
+        const startPlay = () => {
+          try { if (resumeAt > 0.2 && resumeAt < (peekVid.duration || 999)) peekVid.currentTime = resumeAt; } catch (e) { }
+          peekVid.play().catch(() => { });
+        };
+        if (peekVid.readyState >= 1) startPlay();
+        else peekVid.addEventListener('loadedmetadata', startPlay, { once: true });
+      }
+
+      function closePeek() {
+        if (back.hidden) return;
+        back.classList.remove('open');
+        back.classList.add('closing');
+        peekVid.pause();
+        document.body.style.overflow = '';
+        closeTimer = setTimeout(() => {
+          back.hidden = true;
+          back.classList.remove('closing');
+        }, 200);
+      }
+
+      document.querySelectorAll('.vid-frame[data-peek-src]').forEach(btn => {
+        btn.addEventListener('click', () => openPeek(btn));
+      });
+      peekClose.addEventListener('click', closePeek);
+      back.addEventListener('mousedown', e => { if (e.target === back) closePeek(); });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !back.hidden) closePeek();
+      });
+    })();
+
     // Animasi buka-tutup FAQ yang mulus (expand & collapse pakai Web Animations API)
     document.querySelectorAll('#faq details').forEach(det => {
       const sum = det.querySelector('summary');
@@ -364,7 +579,6 @@
 
         const isOpen = det.hasAttribute('open') && !det.classList.contains('is-closing');
         if (isOpen) {
-          // Tutup dengan animasi mulus
           const startH = body.offsetHeight;
           det.classList.add('is-closing');
           anim = body.animate(
@@ -383,7 +597,6 @@
             det.classList.remove('is-closing');
           };
         } else {
-          // Buka dengan animasi mulus
           det.classList.remove('is-closing');
           det.setAttribute('open', '');
           const endH = body.offsetHeight;
@@ -402,16 +615,16 @@
     // Animasi scroll-reveal bertahap saat elemen masuk ke layar
     (() => {
       const targets = document.querySelectorAll(
-        '#beda h2, #beda .sub, .cards .card, .sc-sec-head, .sc-featured, #faq h2, #faq .sub, #faq details'
+        '#demo .sec-head, .demo-row, #beda h2, #beda .sub, .cards .card, .sc-sec-head, .sc-featured, #faq h2, #faq .sub, #faq details, .final-cta'
       );
-      targets.forEach((el, idx) => {
+      targets.forEach(el => {
         el.classList.add('reveal-on-scroll');
         if (el.classList.contains('card')) {
           const cardIdx = [...el.parentElement.children].indexOf(el);
           el.style.transitionDelay = (cardIdx * 55) + 'ms';
         } else if (el.tagName === 'DETAILS') {
           const faqIdx = [...el.parentElement.querySelectorAll('details')].indexOf(el);
-          el.style.transitionDelay = Math.min(faqIdx * 35, 210) + 'ms';
+          el.style.transitionDelay = Math.min(faqIdx * 35, 180) + 'ms';
         }
       });
 
