@@ -126,11 +126,13 @@ let dragId = null;
 let dragSourceZone = null;
 let dragTierId = null;
 let lastDroppedId = null;
+let pDrag = null; // State drag berbasis Pointer Events agar scroll wheel tetap aktif saat hold item
+let suppressNextClick = false;
 
 // Status frame aktif untuk tiap item yang punya slideshow
 const slideCursors = new Map(); // primaryId -> index frame saat ini
 
-// ---------- Auto-Scroll Saat Drag Gambar atau Tier (Responsif seperti versi awal, tanpa mental ke bawah dari inventaris) ----------
+// ---------- Auto-Scroll Saat Drag Gambar atau Tier (Responsif + Scroll Wheel Aktif) ----------
 let dragActive = false;
 let dragClientY = 0;
 let leftBottomSinceDock = false; // mencegah scroll ke bawah saat baru mengangkat gambar keluar dari inventaris
@@ -140,7 +142,8 @@ let autoScrollRaf = null;
 function startAutoScroll() {
     if (autoScrollRaf) return;
     function tick() {
-        if (!dragActive || Date.now() - lastDragOverTs > 260) {
+        const isPointerDrag = !!(pDrag && pDrag.started);
+        if (!dragActive || (!isPointerDrag && Date.now() - lastDragOverTs > 260)) {
             autoScrollRaf = null;
             return;
         }
@@ -1052,7 +1055,7 @@ function openHelpModal() {
         </div>
       </div>
       <a class="help-pelab" href="https://fikrisalim-ra.github.io/PE-LAB/" target="_blank" rel="noopener noreferrer">
-        <img src="Mornye-PE-Lab.avif" alt="PE-Lab">
+        <img src="Asset/Mornye-PE-Lab.avif" alt="PE-Lab">
         <div class="help-pelab-text">
           <strong>Bagian dari PE-Lab</strong>
           <span>Lihat eksperimen &amp; proyek web lainnya (dibuka di tab baru agar tierlist-mu aman)</span>
@@ -3189,6 +3192,207 @@ window.addEventListener('resize', scheduleLinkThreadUpdate, { passive: true });
 const itemEls = new Map();
 const rowEls = new Map();
 
+// ---------- Drag Item Berbasis Pointer Events (Scroll Wheel Bebas + Alt-Link + Shift-Slideshow + Inventaris Tertutup Tidak Auto-Buka) ----------
+function clearPointerDragHighlights() {
+    document.querySelectorAll('.zone.over, .zone.link-over').forEach(z => z.classList.remove('over', 'link-over'));
+    document.querySelectorAll('.item.merge-target').forEach(x => x.classList.remove('merge-target'));
+    dock.classList.remove('dock-over');
+    marker.classList.remove('link-mode');
+    marker.remove();
+}
+
+function updatePointerDragTarget(x, y, shiftKey, altKey) {
+    if (!pDrag || !pDrag.started) return;
+    pDrag.lastX = x;
+    pDrag.lastY = y;
+    pDrag.shiftKey = !!shiftKey;
+    pDrag.altKey = !!altKey;
+
+    if (pDrag.ghost) {
+        const w = pDrag.ghost.offsetWidth || 88;
+        const h = pDrag.ghost.offsetHeight || 88;
+        pDrag.ghost.style.transform = `translate3d(${Math.round(x - w / 2)}px, ${Math.round(y - h / 2)}px, 0)`;
+    }
+
+    clearPointerDragHighlights();
+    pDrag.mergeTargetId = null;
+    pDrag.dropZoneId = null;
+    pDrag.dropZoneEl = null;
+
+    const stack = document.elementsFromPoint(x, y);
+    const dockOpen = !dock.classList.contains('closed');
+    const overClosedDock = !dockOpen && stack.some(el => el === dock);
+    // Jika inventaris sedang ditutup, jangan buka otomatis & jangan tangkap drop agar bisa scroll ke bawah dengan nyaman
+    if (overClosedDock) {
+        if (pDrag.ghost) pDrag.ghost.classList.remove('mode-link', 'mode-merge');
+        return;
+    }
+
+    // 1. Tahan Shift di atas item lain = gabung slideshow
+    if (shiftKey) {
+        const targetItem = stack.find(el => el.classList && el.classList.contains('item') && el !== pDrag.el && el.dataset.id !== pDrag.id);
+        if (targetItem) {
+            targetItem.classList.add('merge-target');
+            pDrag.mergeTargetId = targetItem.dataset.id;
+            if (pDrag.ghost) {
+                pDrag.ghost.classList.remove('mode-link');
+                pDrag.ghost.classList.add('mode-merge');
+                const pill = pDrag.ghost.querySelector('.drag-ghost-pill');
+                if (pill) pill.textContent = '+ Slideshow';
+            }
+            return;
+        }
+    }
+
+    // 2. Inventaris yang sedang TERBUKA (hitbox penuh 1 panel dock)
+    const poolEl = document.getElementById('pool');
+    if (dockOpen && stack.some(el => el === dock)) {
+        dock.classList.add('dock-over');
+        poolEl.classList.add('over');
+        placeMarker(poolEl, x, y);
+        pDrag.dropZoneId = 'pool';
+        pDrag.dropZoneEl = poolEl;
+        if (pDrag.ghost) pDrag.ghost.classList.remove('mode-link', 'mode-merge');
+        return;
+    }
+
+    // 3. Zona tier
+    const zoneEl = stack.find(el => el.classList && el.classList.contains('zone') && el !== poolEl);
+    if (zoneEl) {
+        const tierRow = zoneEl.closest('.tier');
+        if (!tierRow || !tierRow.classList.contains('collapsed')) {
+            const zoneId = zoneEl.dataset.zone;
+            const isLinkMode = !!(altKey && zoneId && zoneId !== 'pool' && dragSourceZone && dragSourceZone !== 'pool' && dragSourceZone !== zoneId);
+            zoneEl.classList.toggle('over', !isLinkMode);
+            zoneEl.classList.toggle('link-over', isLinkMode);
+            marker.classList.toggle('link-mode', isLinkMode);
+            placeMarker(zoneEl, x, y);
+            pDrag.dropZoneId = zoneId;
+            pDrag.dropZoneEl = zoneEl;
+            if (pDrag.ghost) {
+                pDrag.ghost.classList.remove('mode-merge');
+                pDrag.ghost.classList.toggle('mode-link', isLinkMode);
+                const pill = pDrag.ghost.querySelector('.drag-ghost-pill');
+                if (pill && isLinkMode) pill.textContent = '🔗 Link Tier';
+            }
+            return;
+        }
+    }
+
+    if (pDrag.ghost) pDrag.ghost.classList.remove('mode-link', 'mode-merge');
+}
+
+function finishPointerDrag(commit) {
+    if (!pDrag) return;
+    const cur = pDrag;
+    pDrag = null;
+    if (!cur.started) return;
+
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 120);
+
+    const dropIdx = (cur.dropZoneEl && marker.parentElement === cur.dropZoneEl) ? markerIndex(cur.dropZoneEl) : null;
+    clearPointerDragHighlights();
+    stopAutoScroll();
+    if (cur.ghost) cur.ghost.remove();
+    if (cur.el) cur.el.classList.remove('dragging');
+    document.body.classList.remove('item-dragging');
+
+    let changed = false;
+    if (commit) {
+        if (cur.mergeTargetId && cur.mergeTargetId !== cur.id) {
+            pushUndo();
+            mergeItemIntoSlideshow(cur.mergeTargetId, cur.id);
+            changed = true;
+        } else if (cur.dropZoneId) {
+            const zoneId = cur.dropZoneId;
+            const index = dropIdx != null ? dropIdx : listOf(zoneId).length;
+            pushUndo();
+            const isAltLink = !!(cur.altKey && zoneId !== 'pool' && cur.zoneId && cur.zoneId !== 'pool' && cur.zoneId !== zoneId);
+            if (isAltLink) {
+                linkItemToTier(cur.id, zoneId, index);
+            } else if (zoneId === 'pool') {
+                if (cur.zoneId && cur.zoneId !== 'pool' && tiersOfItem(cur.id).length > 1) {
+                    removeFromZone(cur.zoneId, cur.id);
+                } else {
+                    removeEverywhere(cur.id);
+                    state.pool.splice(index, 0, cur.id);
+                }
+            } else {
+                if (cur.zoneId) removeFromZone(cur.zoneId, cur.id);
+                else removeEverywhere(cur.id);
+                linkItemToTier(cur.id, zoneId, index);
+            }
+            lastDroppedId = cur.id;
+            changed = true;
+        }
+    }
+
+    dragId = null;
+    dragSourceZone = null;
+    if (changed) afterChange();
+    else render();
+}
+
+window.addEventListener('pointermove', e => {
+    if (!pDrag) return;
+    if (!pDrag.started) {
+        if (Math.hypot(e.clientX - pDrag.startX, e.clientY - pDrag.startY) < 6) return;
+        pDrag.started = true;
+        dragId = pDrag.id;
+        dragSourceZone = pDrag.zoneId;
+        hideTip();
+        hideLinkThreads();
+        pDrag.el.classList.add('dragging');
+        document.body.classList.add('item-dragging');
+
+        const ghost = mk('div', 'drag-ghost');
+        const gImg = mk('img');
+        const fid = activeFrameId(pDrag.id);
+        if (state.images[fid]) gImg.src = state.images[fid].url;
+        applyImgCrop(gImg, fid);
+        const pill = mk('span', 'drag-ghost-pill');
+        ghost.append(gImg, pill);
+        document.body.appendChild(ghost);
+        pDrag.ghost = ghost;
+
+        dragActive = true;
+        dragClientY = e.clientY;
+        lastDragOverTs = Date.now();
+        const dockOpen = !dock.classList.contains('closed');
+        const dockTop = dockOpen ? dock.getBoundingClientRect().top : innerHeight;
+        leftBottomSinceDock = e.clientY < dockTop - 90;
+        startAutoScroll();
+    }
+    dragClientY = e.clientY;
+    lastDragOverTs = Date.now();
+    updatePointerDragTarget(e.clientX, e.clientY, e.shiftKey, e.altKey);
+});
+
+window.addEventListener('pointerup', () => finishPointerDrag(true));
+window.addEventListener('pointercancel', () => finishPointerDrag(false));
+window.addEventListener('blur', () => finishPointerDrag(false));
+window.addEventListener('scroll', () => {
+    if (pDrag && pDrag.started) {
+        updatePointerDragTarget(pDrag.lastX, pDrag.lastY, pDrag.shiftKey, pDrag.altKey);
+    }
+}, { passive: true });
+window.addEventListener('keydown', e => {
+    if (!pDrag || !pDrag.started) return;
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        finishPointerDrag(false);
+    } else if (e.key === 'Shift' || e.key === 'Alt') {
+        updatePointerDragTarget(pDrag.lastX, pDrag.lastY, e.shiftKey, e.altKey);
+    }
+});
+window.addEventListener('keyup', e => {
+    if (!pDrag || !pDrag.started) return;
+    if (e.key === 'Shift' || e.key === 'Alt') {
+        updatePointerDragTarget(pDrag.lastX, pDrag.lastY, e.shiftKey, e.altKey);
+    }
+});
+
 function makeItem(id, zoneId) {
     const key = itemKey(zoneId, id);
     let el = itemEls.get(key);
@@ -3198,24 +3402,29 @@ function makeItem(id, zoneId) {
         el.dataset.id = id;
         el.dataset.zone = zoneId;
         el.innerHTML = '<img alt=""><span class="slide-badge" hidden></span><span class="link-badge" hidden title="Linked item (tertaut di beberapa tier)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span class="item-cap"></span><button class="del" type="button" title="Hapus">×</button>';
-        el.addEventListener('dragstart', e => {
-            if (viewOnly) { e.preventDefault(); return; }
-            hideTip();
-            hideLinkThreads();
-            dragId = id;
-            dragSourceZone = el.dataset.zone;
-            e.dataTransfer.effectAllowed = 'copyMove';
-            e.dataTransfer.setData('text/plain', id);
-            setTimeout(() => el.classList.add('dragging'));
-        });
-        el.addEventListener('dragend', () => {
-            dragId = null;
-            dragSourceZone = null;
-            clearLinkDragUI();
-            stopAutoScroll();
-            render();
+        // Pointer Events drag untuk item internal agar scroll wheel tetap bisa dipakai bebas saat hold gambar!
+        el.addEventListener('pointerdown', e => {
+            if (viewOnly || e.button !== 0 || e.target.closest('.del')) return;
+            e.preventDefault();
+            pDrag = {
+                id,
+                zoneId: el.dataset.zone,
+                el,
+                startX: e.clientX,
+                startY: e.clientY,
+                lastX: e.clientX,
+                lastY: e.clientY,
+                shiftKey: e.shiftKey,
+                altKey: e.altKey,
+                started: false,
+                ghost: null,
+                mergeTargetId: null,
+                dropZoneId: null,
+                dropZoneEl: null,
+            };
         });
         el.addEventListener('mouseenter', e => {
+            if (pDrag && pDrag.started) return;
             showTip(id, e);
             if (isItemLinked(id)) showLinkThreads(id, el);
         });
@@ -3224,12 +3433,15 @@ function makeItem(id, zoneId) {
             hideTip();
             hideLinkThreads();
         });
-        el.addEventListener('click', e => { if (!e.target.closest('.del')) openDetail(id, el.dataset.zone); });
+        el.addEventListener('click', e => {
+            if (suppressNextClick || e.target.closest('.del')) return;
+            openDetail(id, el.dataset.zone);
+        });
         el.querySelector('.del').addEventListener('click', () => deleteImage(id, el.dataset.zone));
 
-        // Tahan Shift saat drag ke gambar lain = gabung jadi 1 item slideshow!
+        // Tetap dukung Shift + drop file gambar eksternal dari File Explorer langsung ke item ini untuk gabung slideshow!
         el.addEventListener('dragover', e => {
-            if (viewOnly || dragTierId || dragId === id) return;
+            if (viewOnly || dragTierId || !hasExternalFiles(e.dataTransfer)) return;
             if (e.shiftKey) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -3242,31 +3454,27 @@ function makeItem(id, zoneId) {
         el.addEventListener('dragleave', () => el.classList.remove('merge-target'));
         el.addEventListener('drop', async e => {
             el.classList.remove('merge-target');
-            if (viewOnly || dragTierId || !e.shiftKey || dragId === id) return;
-            e.preventDefault();
-            e.stopPropagation();
-            clearLinkDragUI();
-            stopAutoScroll();
-            pushUndo();
-            if (dragId) {
-                mergeItemIntoSlideshow(id, dragId);
-                dragId = null;
-                dragSourceZone = null;
-            } else if (e.dataTransfer.files && e.dataTransfer.files.length) {
+            if (viewOnly || dragTierId || !e.shiftKey) return;
+            if (e.dataTransfer.files && e.dataTransfer.files.length) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearLinkDragUI();
+                stopAutoScroll();
+                pushUndo();
                 const newIds = await storeFilesAsImages(e.dataTransfer.files);
                 if (newIds.length) {
                     if (!state.slides[id]) state.slides[id] = [];
                     state.slides[id].push(...newIds);
                     lastDroppedId = id;
                 }
+                afterChange();
             }
-            afterChange();
         });
 
         itemEls.set(key, el);
     }
     el.dataset.zone = zoneId;
-    el.draggable = !viewOnly;
+    el.draggable = false;
     const delBtn = el.querySelector('.del');
     const linked = isItemLinked(id);
     delBtn.hidden = viewOnly;
@@ -3367,6 +3575,7 @@ function makeRow(id) {
         tmarker.remove();
         render();
     });
+    row.lastElementChild.dataset.zone = id;
     wireZone(row.lastElementChild, id);
     return row;
 }
@@ -3457,15 +3666,14 @@ function wireZone(zoneEl, zoneId) {
     });
 }
 
-// Hitbox 1 Panel Penuh untuk Inventaris (#dock): drag/drop di bagian mana saja pada panel inventaris langsung masuk ke #pool
+// Hitbox 1 Panel Penuh untuk Inventaris (#dock) saat TERBUKA (jika sedang ditutup, tidak auto-buka agar tidak mengganggu scroll ke bawah!)
 function wireDockFullHitbox() {
     const poolEl = document.getElementById('pool');
     dock.addEventListener('dragover', e => {
-        if (viewOnly) return;
+        if (viewOnly || dock.classList.contains('closed')) return;
         if (hasExternalFiles(e.dataTransfer)) dragTierId = null;
         if (dragTierId) return;
         e.preventDefault();
-        if (dock.classList.contains('closed')) setDock(true);
         dock.classList.add('dock-over');
         poolEl.classList.add('over');
         marker.classList.remove('link-mode');
@@ -3479,7 +3687,7 @@ function wireDockFullHitbox() {
         }
     });
     dock.addEventListener('drop', async e => {
-        if (viewOnly) return;
+        if (viewOnly || dock.classList.contains('closed')) return;
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             dragTierId = null;
             dragId = null;
