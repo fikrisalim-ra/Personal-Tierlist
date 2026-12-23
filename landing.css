@@ -142,8 +142,62 @@ a {
 .hero {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 72px 24px 48px;
+  padding: 64px 24px 48px;
   text-align: center;
+}
+
+/* Badge penghubung PE-Lab di atas Hero */
+.pelab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 5px 13px 5px 6px;
+  border-radius: 999px;
+  background: rgba(16, 24, 41, 0.82);
+  border: 1px solid var(--border);
+  border-top-color: var(--border-light);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  transition: transform 0.2s var(--ease-spring), border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s;
+  animation: heroFadeUp 0.5s var(--ease-out) both;
+}
+
+.pelab-pill strong {
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pelab-pill:hover {
+  transform: translateY(-2px);
+  background: var(--panel-hover);
+  border-color: rgba(77, 141, 255, 0.55);
+  color: var(--text);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 18px rgba(77, 141, 255, 0.16);
+}
+
+.pelab-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
+  flex: none;
+}
+
+.pelab-ext {
+  opacity: 0.6;
+  transition: transform 0.18s var(--ease-spring), opacity 0.18s;
+}
+
+.pelab-pill:hover .pelab-ext {
+  opacity: 1;
+  transform: translate(1px, -1px);
 }
 
 .eyebrow {
@@ -242,7 +296,7 @@ a {
   background: var(--panel);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: 10px;
-  overflow: hidden;
+  overflow: visible;
   transition: transform 0.2s var(--ease-out), border-color 0.2s, background 0.2s;
 }
 
@@ -324,19 +378,28 @@ a {
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
-.mrow {
-  overflow: visible;
-}
-
 .mrow b {
   border-radius: 9px 0 0 9px;
 }
 
-/* Efek gelombang slideshow (wavy) pada kotak mockup hero */
+/* Efek gelombang slideshow (wavy) pada kotak mockup hero — fade in & fade out mulus tanpa patah */
+@keyframes mockWavePulse {
+  0% {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 rgba(77, 141, 255, 0);
+  }
+  42% {
+    background: rgba(77, 141, 255, 0.24);
+    box-shadow: inset 0 0 14px rgba(77, 141, 255, 0.22);
+  }
+  100% {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 rgba(77, 141, 255, 0);
+  }
+}
+
 .mrow i.mock-wave {
-  background: rgba(77, 141, 255, 0.22);
-  box-shadow: inset 0 0 12px rgba(77, 141, 255, 0.18);
-  transition: background 0.7s ease, box-shadow 0.7s ease;
+  animation: mockWavePulse 2.1s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 /* Animasi masuk halaman (Hero entrance) */
@@ -800,6 +863,7 @@ details p {
   color: var(--text);
 }
 
+.pelab-btn,
 .gh-btn {
   display: inline-flex;
   align-items: center;
@@ -815,6 +879,17 @@ details p {
   transition: transform 0.18s var(--ease-spring), border-color 0.18s, background 0.18s, box-shadow 0.18s;
 }
 
+.pelab-btn-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex: none;
+}
+
+.pelab-btn:hover,
 .gh-btn:hover {
   transform: translateY(-2px);
   background: var(--panel-hover);

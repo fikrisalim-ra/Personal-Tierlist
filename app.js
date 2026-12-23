@@ -123,13 +123,12 @@ state.size = 88;           // 68 | 88 | 112 | 140
 state.showLabels = true;   // default: tampilkan label teks di bawah gambar jika diisi
 state.showHoverSize = false; // opsional: tampilkan ukuran file (KB/MB) saat hover gambar
 let dragId = null;
+let dragSourceZone = null;
 let dragTierId = null;
 let lastDroppedId = null;
 
-// Status frame aktif & waktu terakhir berganti untuk tiap item yang punya slideshow
+// Status frame aktif untuk tiap item yang punya slideshow
 const slideCursors = new Map(); // primaryId -> index frame saat ini
-const slideLastStep = new Map(); // primaryId -> timestamp terakhir ganti slide
-let slideRoundRobin = 0;
 
 // ---------- Auto-Scroll Saat Drag Gambar atau Tier (Responsif seperti versi awal, tanpa mental ke bawah dari inventaris) ----------
 let dragActive = false;
@@ -202,6 +201,7 @@ window.addEventListener('dragover', e => {
     if (viewOnly) return;
     if (hasExternalFiles(e.dataTransfer) && (dragId || dragTierId)) {
         dragId = null;
+        dragSourceZone = null;
         dragTierId = null;
     }
     dragClientY = e.clientY;
@@ -216,16 +216,20 @@ window.addEventListener('dragover', e => {
 });
 window.addEventListener('dragend', () => {
     dragId = null;
+    dragSourceZone = null;
     dragTierId = null;
+    clearLinkDragUI();
     stopAutoScroll();
 });
 window.addEventListener('drop', async e => {
     e.preventDefault();
+    clearLinkDragUI();
     stopAutoScroll();
     if (viewOnly) return;
     // Fallback: jika user melepas file gambar dari komputer di area kosong halaman (di luar kotak tier/pool), tetap masukkan ke inventaris!
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         dragId = null;
+        dragSourceZone = null;
         dragTierId = null;
         if (dock.classList.contains('closed')) setDock(true);
         pushUndo();
@@ -523,7 +527,9 @@ function triggerSlideshowWave() {
     // Kumpulkan semua item yang punya >1 slide dan sedang tampil di layar (viewport)
     const candidates = [];
     let minLeft = Infinity, maxLeft = -Infinity;
-    itemEls.forEach((el, id) => {
+    itemEls.forEach(el => {
+        const id = el.dataset.id;
+        if (!id) return;
         const frames = getFrames(id);
         const badge = el.querySelector('.slide-badge');
         if (frames.length <= 1) {
@@ -543,6 +549,16 @@ function triggerSlideshowWave() {
 
     if (!candidates.length) return;
 
+    // Hitung frame berikutnya 1× per id unik supaya salinan Linked Item tetap sinkron di slide yang sama
+    const nextIdxById = new Map();
+    candidates.forEach(item => {
+        if (!nextIdxById.has(item.id)) {
+            const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % item.frames.length;
+            nextIdxById.set(item.id, nextIdx);
+            slideCursors.set(item.id, nextIdx);
+        }
+    });
+
     // Sapuan gelombang horizontal dari KIRI ke KANAN secara bersamaan di semua baris (durasi sapuan ~1.5 detik)
     const spanX = Math.max(1, maxLeft - minLeft);
     const WAVE_SWEEP_MS = 1500;
@@ -554,9 +570,8 @@ function triggerSlideshowWave() {
             if (document.hidden || document.querySelector('.mback')) return;
             const curFrames = getFrames(item.id);
             if (curFrames.length <= 1) return;
-            const nextIdx = ((slideCursors.get(item.id) || 0) + 1) % curFrames.length;
-            slideCursors.set(item.id, nextIdx);
-            transitionTileSlide(item.el, curFrames[nextIdx], nextIdx, curFrames.length);
+            const targetIdx = (nextIdxById.get(item.id) || 0) % curFrames.length;
+            transitionTileSlide(item.el, curFrames[targetIdx], targetIdx, curFrames.length);
         }, delay);
         waveTimers.push(timer);
     });
@@ -632,14 +647,19 @@ async function exportJSON() {
             await saveNow();
         }
         statusEl.textContent = 'Menyiapkan export…';
+        const usedIds = new Set(idsIn(state));
         const images = [];
         if (viewOnly) {
             for (const [id, rec] of Object.entries(state.images)) {
+                if (!usedIds.has(id)) continue;
                 images.push({ id, type: rec.blob.type, data: await blobToDataURL(rec.blob) });
             }
         } else {
             const rows = await run('images', 'readonly', s => s.index('listId').getAll(currentId));
-            for (const r of rows) images.push({ id: r.id, type: r.blob.type, data: await blobToDataURL(r.blob) });
+            for (const r of rows) {
+                if (!usedIds.has(r.id)) continue;
+                images.push({ id: r.id, type: r.blob.type, data: await blobToDataURL(r.blob) });
+            }
         }
         const payload = {
             app: 'tierlist', version: 1, name: curName(), exportedAt: new Date().toISOString(),
@@ -675,6 +695,22 @@ function normalizeTierDesc(t) {
     return d.slice(0, 2000);
 }
 
+// Konversi data URL -> Blob secara langsung (jauh lebih cepat daripada ratusan fetch() saat buka JSON 20MB+)
+async function dataURLToBlob(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    if (comma !== -1 && dataUrl.slice(0, comma).includes(';base64')) {
+        try {
+            const mimeMatch = /^data:([^;,]+)/i.exec(dataUrl);
+            const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+            const bin = atob(dataUrl.slice(comma + 1));
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: mime });
+        } catch (err) { /* fallback ke fetch */ }
+    }
+    return await (await fetch(dataUrl)).blob();
+}
+
 async function parseAndCleanTierlistJSON(data) {
     if (!data || data.app !== 'tierlist' || data.version !== 1 || !Array.isArray(data.tiers)
         || !Array.isArray(data.pool) || !Array.isArray(data.images)) {
@@ -683,36 +719,50 @@ async function parseAndCleanTierlistJSON(data) {
     const blobs = new Map();
     for (const im of data.images) {
         if (typeof im.id !== 'string' || typeof im.data !== 'string' || !im.data.startsWith('data:image/')) continue;
-        blobs.set(im.id, await (await fetch(im.data)).blob());
+        blobs.set(im.id, await dataURLToBlob(im.data));
     }
     const okColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-    const seen = new Set();
-    const take = ids => (Array.isArray(ids) ? ids : []).filter(id => {
-        if (typeof id !== 'string' || !blobs.has(id) || seen.has(id)) return false;
-        seen.add(id);
+    // Dukung Linked Item: 1 id boleh ada di beberapa tier berbeda, tapi tidak duplikat di dalam 1 tier yang sama
+    const seenPrimary = new Set();
+    const tiers = data.tiers.map((t, i) => {
+        const tierSeen = new Set();
+        const items = (Array.isArray(t.items) ? t.items : []).filter(id => {
+            if (typeof id !== 'string' || !blobs.has(id) || tierSeen.has(id)) return false;
+            tierSeen.add(id);
+            seenPrimary.add(id);
+            return true;
+        });
+        return {
+            id: 't' + (i + 1),
+            name: String(t.name ?? ''),
+            color: okColor(t.color) ? t.color : '#888888',
+            items,
+            collapsed: !!t.collapsed,
+            desc: normalizeTierDesc(t),
+        };
+    });
+    const pool = (Array.isArray(data.pool) ? data.pool : []).filter(id => {
+        if (typeof id !== 'string' || !blobs.has(id) || seenPrimary.has(id)) return false;
+        seenPrimary.add(id);
         return true;
     });
-    const tiers = data.tiers.map((t, i) => ({
-        id: 't' + (i + 1),
-        name: String(t.name ?? ''),
-        color: okColor(t.color) ? t.color : '#888888',
-        items: take(t.items),
-        collapsed: !!t.collapsed,
-        desc: normalizeTierDesc(t),
-    }));
-    const pool = take(data.pool);
 
     // Proses slides supaya gambar slide tambahan tidak nyasar masuk ke pool utama
+    const usedSlideIds = new Set();
     const slides = {};
     if (data.slides && typeof data.slides === 'object') {
         for (const [pid, arr] of Object.entries(data.slides)) {
-            if (!seen.has(pid) || !Array.isArray(arr)) continue;
-            const sids = take(arr);
+            if (!seenPrimary.has(pid) || !Array.isArray(arr)) continue;
+            const sids = arr.filter(id => {
+                if (typeof id !== 'string' || !blobs.has(id) || seenPrimary.has(id) || usedSlideIds.has(id)) return false;
+                usedSlideIds.add(id);
+                return true;
+            });
             if (sids.length) slides[pid] = sids;
         }
     }
 
-    blobs.forEach((_, id) => { if (!seen.has(id)) pool.push(id); });
+    blobs.forEach((_, id) => { if (!seenPrimary.has(id) && !usedSlideIds.has(id)) pool.push(id); });
     const fit = data.fit === 'contain' ? 'contain' : 'cover';
     const ratio = ['1:1', '3:4', '16:9'].includes(data.ratio) ? data.ratio : '1:1';
     const size = [68, 88, 112, 140].includes(Number(data.size)) ? Number(data.size) : 88;
@@ -783,7 +833,7 @@ async function importJSON(file) {
             parsed.blobs.forEach((blob, oldId) => imgStore.put({ id: idMap.get(oldId), blob, listId: id }));
             t.objectStore('lists').put({
                 id, name, tiers: parsed.tiers, pool: newPool, fit: parsed.fit,
-                ratio: parsed.ratio, size: parsed.size, showLabels: parsed.showLabels,
+                ratio: parsed.ratio, size: parsed.size, showLabels: parsed.showLabels, showLabelsV2: true,
                 slideSpeed: parsed.slideSpeed, props: newProps, savedValues: parsed.savedValues,
                 crops: newCrops, slides: newSlides,
                 desc: parsed.desc, exportedAt: ts, updatedAt: ts
@@ -973,13 +1023,14 @@ function openHelpModal() {
           <li><strong>Drag &amp; Drop:</strong> Seret satu atau banyak gambar sekaligus dari komputer langsung ke baris tier atau ke panel Inventaris di bawah.</li>
           <li><strong>Alternatif Upload:</strong> Kamu juga bisa klik tombol <code>+ Pilih gambar</code> di bar Inventaris bawah, atau tekan <code>Ctrl + V</code> untuk paste gambar dari clipboard.</li>
           <li><strong>Atur Posisi / Crop:</strong> Klik gambar lalu pilih <code>✥ Atur Posisi / Crop</code> untuk menggeser fokus gambar dan zoom tanpa memotong file aslinya.</li>
-          <li><strong>Slideshow (Banyak Gambar di 1 Kotak):</strong> Tahan <code>Shift</code> saat men-drag gambar ke atas gambar lain untuk menggabungkannya jadi 1 item slideshow, atau lewat tombol <code>+ Tambah Foto Slideshow</code> di pop-up gambar.</li>
+          <li><strong>Slideshow (Banyak Gambar di 1 Kotak):</strong> Tahan <code>Shift</code> saat men-drag gambar ke atas gambar lain untuk menggabungkannya jadi 1 item slideshow, atau lewat tombol <code>+ Tambah Slide</code> di pop-up gambar.</li>
+          <li><strong>Linked Item (1 Item di Beberapa Tier):</strong> Tahan <code>Alt</code> saat men-drag gambar ke tier lain (atau lewat bagian <em>Tautan Tier</em> di pop-up detail) agar 1 item yang sama tampil di lebih dari 1 tier sekaligus dengan isi yang selalu sinkron. Saat di-hover, salinan pasangannya akan menyala emas dan terhubung oleh benang emas.</li>
         </ul>
       </div>
       <div class="help-sec">
         <h4>2. Properti, Autocomplete, &amp; Urutan</h4>
         <ul class="help-list">
-          <li><strong>Autocomplete Cepat:</strong> Saat mengetik <em>Judul</em> properti (misal: <code>G</code> untuk <code>Game</code>), tekan <code>Tab</code> atau <code>Enter</code> untuk langsung melengkapi teks. Tekan <code>Enter</code> lagi saat selesai mengetik isi (<code>Shift + Enter</code> untuk baris baru).</li>
+          <li><strong>Autocomplete Cepat:</strong> Saat mengetik <em>Judul</em> properti (misal: <code>G</code> untuk <code>Game</code>), tekan <code>Tab</code> untuk langsung melengkapi teks. Tekan <code>Enter</code> saat selesai mengetik (<code>Shift + Enter</code> untuk baris baru).</li>
           <li><strong>Simpan Isi untuk Autocomplete (Opsional):</strong> Saat sedang mengetik <em>Isi</em> properti, tombol <code>📌 Simpan isi</code> akan muncul di atasnya. Klik tombol tersebut jika ingin menyimpan teks itu ke kamus autocomplete untuk gambar-gambar berikutnya.</li>
           <li><strong>Urutan Properti &amp; Label Gambar:</strong> Seret ikon titik-titik <code>⠿</code> di sebelah kiri judul properti untuk mengubah urutan (drag &amp; drop seperti baris tier). Properti paling atas (#1) akan dipakai sebagai teks label di bawah gambar jika fitur label diaktifkan di menu <em>Tampilan gambar</em>.</li>
         </ul>
@@ -989,7 +1040,7 @@ function openHelpModal() {
         <ul class="help-list">
           <li><code>Ctrl + K</code> : Cari teks properti / catatan gambar</li>
           <li><code>Ctrl + Z</code> / <code>Ctrl + Y</code> : Undo / Redo (hingga 50 langkah)</li>
-          <li><code>←</code> / <code>→</code> : Pindah gambar sebelumnya / berikutnya saat pop-up detail terbuka</li>
+          <li><code>←</code> / <code>→</code> : Pindah slide / gambar saat pop-up detail terbuka (<code>Shift + ← / →</code> loncat langsung ke item berikutnya)</li>
         </ul>
       </div>
       <div class="help-sec">
@@ -1000,6 +1051,14 @@ function openHelpModal() {
           <strong>Solusi:</strong> Gunakan tombol <code>+ Pilih gambar</code> di bar Inventaris bawah, atau <strong>close dulu browsernya trus buka lagi</strong>.
         </div>
       </div>
+      <a class="help-pelab" href="https://fikrisalim-ra.github.io/PE-LAB/" target="_blank" rel="noopener noreferrer">
+        <img src="Mornye-PE-Lab.avif" alt="PE-Lab">
+        <div class="help-pelab-text">
+          <strong>Bagian dari PE-Lab</strong>
+          <span>Lihat eksperimen &amp; proyek web lainnya (dibuka di tab baru agar tierlist-mu aman)</span>
+        </div>
+        <span class="help-pelab-cta">Buka PE-Lab ↗</span>
+      </a>
     `;
 
     const btns = mk('div', 'mbtns');
@@ -1109,13 +1168,54 @@ function restore(snap) {
 function undo() { if (viewOnly || !undoStack.length) return; redoStack.push(takeSnapshot()); restore(undoStack.pop()); }
 function redo() { if (viewOnly || !redoStack.length) return; undoStack.push(takeSnapshot()); restore(redoStack.pop()); }
 
-// ---------- Helper Gambar & Zona ----------
+// ---------- Helper Gambar, Zona, & Linked Item ----------
+const itemKey = (zoneId, id) => `${zoneId}::${id}`;
+const tiersOfItem = id => state.tiers.filter(t => t.items.includes(id));
+const isItemLinked = id => tiersOfItem(id).length > 1;
+const getItemEls = id => {
+    const out = [];
+    itemEls.forEach(el => { if (el.dataset.id === id) out.push(el); });
+    return out;
+};
 function listOf(zone) {
-    return zone === 'pool' ? state.pool : state.tiers.find(t => t.id === zone).items;
+    if (zone === 'pool') return state.pool;
+    const t = state.tiers.find(x => x.id === zone);
+    return t ? t.items : state.pool;
+}
+function removeFromZone(zoneId, id) {
+    if (zoneId === 'pool') {
+        state.pool = state.pool.filter(x => x !== id);
+    } else {
+        const t = state.tiers.find(x => x.id === zoneId);
+        if (t) t.items = t.items.filter(x => x !== id);
+    }
 }
 function removeEverywhere(id) {
     state.pool = state.pool.filter(x => x !== id);
     state.tiers.forEach(t => { t.items = t.items.filter(x => x !== id); });
+}
+function replaceItemIdEverywhere(oldId, newId) {
+    let replaced = false;
+    state.tiers.forEach(t => {
+        const idx = t.items.indexOf(oldId);
+        if (idx !== -1) { t.items[idx] = newId; replaced = true; }
+    });
+    const pIdx = state.pool.indexOf(oldId);
+    if (pIdx !== -1) { state.pool[pIdx] = newId; replaced = true; }
+    return replaced;
+}
+function linkItemToTier(id, tierId, atIndex = null) {
+    const target = state.tiers.find(t => t.id === tierId);
+    if (!target) return false;
+    state.pool = state.pool.filter(x => x !== id);
+    const existingIdx = target.items.indexOf(id);
+    if (existingIdx !== -1) {
+        if (atIndex == null) return false;
+        target.items.splice(existingIdx, 1);
+    }
+    const pos = (atIndex == null || atIndex > target.items.length) ? target.items.length : Math.max(0, atIndex);
+    target.items.splice(pos, 0, id);
+    return true;
 }
 
 const MAX_SIDE = 400;
@@ -1357,15 +1457,27 @@ function deleteTier(id) {
     pushUndo();
     const tier = state.tiers.find(t => t.id === id);
     if (!tier) return;
-    state.pool.push(...tier.items);
     state.tiers = state.tiers.filter(t => t.id !== id);
+    // Kembalikan ke inventaris hanya jika item tersebut tidak sedang tertaut di tier lain yang masih tersisa
+    const stillPlaced = new Set(state.tiers.flatMap(t => t.items));
+    tier.items.forEach(itemId => {
+        if (!stillPlaced.has(itemId) && !state.pool.includes(itemId)) {
+            state.pool.push(itemId);
+        }
+    });
     afterChange();
 }
-function deleteImage(id) {
+function deleteImage(id, fromZoneId = null) {
     if (viewOnly) return;
     pushUndo();
-    removeEverywhere(id);
-    delete state.slides[id];
+    // Jika item tertaut di >1 tier, tombol × pada kotak tier hanya melepas tautan dari tier tersebut
+    if (fromZoneId && fromZoneId !== 'pool' && tiersOfItem(id).length > 1) {
+        removeFromZone(fromZoneId, id);
+    } else {
+        removeEverywhere(id);
+        delete state.slides[id];
+    }
+    hideLinkThreads();
     afterChange();
 }
 function setAllFolded(value) {
@@ -1463,7 +1575,9 @@ function getItemSizeMeta(primaryId) {
 function showTip(id, e) {
     const list = state.props[id];
     const hasList = !!(list && list.length);
-    if (!hasList && !state.showHoverSize) return;
+    const linkedTiers = tiersOfItem(id);
+    const isLinked = linkedTiers.length > 1;
+    if (!hasList && !state.showHoverSize && !isLinked) return;
     tip.replaceChildren();
     const inner = mk('div', 'tip-inner');
     if (hasList) {
@@ -1471,6 +1585,11 @@ function showTip(id, e) {
             if (p.t) inner.appendChild(mk('div', 'k', p.t));
             inner.appendChild(mk('div', 'v', p.v));
         });
+    }
+    if (isLinked) {
+        const lk = mk('div', 'tip-links');
+        lk.textContent = `🔗 Tertaut di: ${linkedTiers.map(t => t.name).join(' · ')}`;
+        inner.appendChild(lk);
     }
     if (state.showHoverSize) {
         const meta = mk('div', 'tip-meta');
@@ -1487,18 +1606,6 @@ function showTipForTier(tier, e) {
     tip.appendChild(mk('div', 'tip-head', `Tier ${tier.name}`));
     const inner = mk('div', 'tip-inner');
     inner.appendChild(mk('div', 'v', tier.desc.trim()));
-    tip.appendChild(inner);
-    tip.style.display = 'block';
-    moveTip(e);
-}
-function showTipFor(list, e) {
-    if (!list || !list.length) return;
-    tip.replaceChildren();
-    const inner = mk('div', 'tip-inner');
-    list.forEach(p => {
-        if (p.t) inner.appendChild(mk('div', 'k', p.t));
-        inner.appendChild(mk('div', 'v', p.v));
-    });
     tip.appendChild(inner);
     tip.style.display = 'block';
     moveTip(e);
@@ -1757,15 +1864,18 @@ function buildLivePropsEditor(initialList, onChange) {
     return wrap;
 }
 
-// ---------- Panel Detail Gambar (Properti Langsung Ketik + Crop Posisi/Zoom + Slideshow Multi-Gambar) ----------
-function openDetail(id) {
+// ---------- Panel Detail Gambar (Properti Langsung Ketik + Crop Posisi/Zoom + Slideshow Multi-Gambar + Linked Item) ----------
+function openDetail(id, fromZoneId = null) {
     hideTip();
-    const getOrder = () => [...state.tiers.flatMap(t => t.items), ...state.pool];
+    hideLinkThreads();
+    const getOrder = () => [...new Set([...state.tiers.flatMap(t => t.items), ...state.pool])];
     let order = getOrder();
     let i = Math.max(0, order.indexOf(id));
+    let activeZoneId = fromZoneId;
     let curFrameIdx = 0;
     let cropMode = false;
     let pushedUndoForCur = false;
+    let lastMovedSlideFid = null;
 
     const back = mk('div', 'mback');
     const box = mk('div', 'modal detail');
@@ -1792,16 +1902,18 @@ function openDetail(id) {
     slideFileInput.hidden = true;
     dleft.append(wrap, mediaBar, slideFileInput);
 
-    // Kolom Kanan: Info Posisi Tier + Editor Properti Langsung Ketik
+    // Kolom Kanan: Info Posisi Tier + Bar Linked Tier + Editor Properti Langsung Ketik
     const side = mk('div', 'dside');
     const head = mk('div', 'dhead');
     const where = mk('div', 'dwhere');
     const moveWrap = mk('div', 'dmove-wrap');
+    const linksBar = mk('div', 'dlinks-bar');
+    linksBar.hidden = true;
     const body = mk('div', 'dprops');
     const foot = mk('div', 'mbtns');
 
     head.append(where, moveWrap);
-    side.append(head, body, foot);
+    side.append(head, linksBar, body, foot);
     box.append(dleft, side);
     back.appendChild(box);
     document.body.appendChild(back);
@@ -1886,15 +1998,14 @@ function openDetail(id) {
                 zSlider.value = String(norm.z);
                 zVal.textContent = `${norm.z.toFixed(2)}×`;
                 applyImgCrop(cImg, activeFid);
-                // Perbarui juga gambar di kartu tierlist di belakang modal
-                const tileEl = itemEls.get(curPrimaryId);
-                if (tileEl) {
-                    const tImg = tileEl.querySelector('img');
+                // Perbarui juga semua salinan gambar di kartu tierlist di belakang modal
+                getItemEls(curPrimaryId).forEach(tileEl => {
+                    const tImg = tileEl.querySelector('img:not(.slide-ghost)');
                     if (tImg) {
                         tImg.src = state.images[activeFid].url;
                         applyImgCrop(tImg, activeFid);
                     }
-                }
+                });
                 saveSoon();
             }
 
@@ -1984,26 +2095,27 @@ function openDetail(id) {
         }
         mediaBar.appendChild(topRow);
 
-        // Strip Thumbnail jika ada >1 gambar di item ini (bisa di-drag untuk mengubah urutan slide!)
+        // Strip Thumbnail jika ada >1 gambar di item ini (drag & drop smooth dengan marker biru seperti properti)
         if (frames.length > 1) {
             const strip = mk('div', 'slides-strip');
+            const smarker = mk('div', 'smarker');
             let dragSlideIdx = null;
+            let dragSlideEl = null;
 
             function reorderSlideFrames(fromIdx, toIdx) {
-                if (fromIdx == null || toIdx == null || fromIdx === toIdx) return;
+                if (fromIdx == null || toIdx == null) return;
+                const adjTo = fromIdx < toIdx ? toIdx - 1 : toIdx;
+                if (fromIdx === adjTo) return;
                 ensureUndoOnce();
                 const nextFrames = [...frames];
                 const [movedFid] = nextFrames.splice(fromIdx, 1);
-                nextFrames.splice(toIdx, 0, movedFid);
+                nextFrames.splice(adjTo, 0, movedFid);
 
                 const newPrimary = nextFrames[0];
                 const newRest = nextFrames.slice(1);
 
                 if (newPrimary !== curPrimaryId) {
-                    const tOwner = state.tiers.find(t => t.items.includes(curPrimaryId));
-                    const listArr = tOwner ? tOwner.items : state.pool;
-                    const pos = listArr.indexOf(curPrimaryId);
-                    if (pos !== -1) listArr[pos] = newPrimary;
+                    replaceItemIdEverywhere(curPrimaryId, newPrimary);
                     if (state.props[curPrimaryId]) {
                         state.props[newPrimary] = state.props[curPrimaryId];
                         delete state.props[curPrimaryId];
@@ -2015,13 +2127,56 @@ function openDetail(id) {
                 } else {
                     state.slides[curPrimaryId] = newRest;
                 }
-                curFrameIdx = toIdx;
+                curFrameIdx = adjTo;
+                lastMovedSlideFid = movedFid;
                 afterChange();
                 show(false);
             }
 
+            if (!viewOnly) {
+                strip.addEventListener('dragover', e => {
+                    if (dragSlideIdx == null) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    strip.classList.add('drag-active');
+                    const thumbs = [...strip.querySelectorAll(':scope > .slide-thumb:not(.dragging)')];
+                    const before = thumbs.find(thEl => {
+                        const r = thEl.getBoundingClientRect();
+                        return e.clientX < r.left + r.width / 2;
+                    });
+                    strip.insertBefore(smarker, before || null);
+                });
+                strip.addEventListener('dragleave', e => {
+                    if (!strip.contains(e.relatedTarget)) {
+                        strip.classList.remove('drag-active');
+                        smarker.remove();
+                    }
+                });
+                strip.addEventListener('drop', e => {
+                    if (dragSlideIdx == null) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    let targetIdx = 0;
+                    for (const ch of strip.children) {
+                        if (ch === smarker) break;
+                        if (ch.classList.contains('slide-thumb')) targetIdx++;
+                    }
+                    strip.classList.remove('drag-active');
+                    smarker.remove();
+                    const from = dragSlideIdx;
+                    dragSlideIdx = null;
+                    if (dragSlideEl) dragSlideEl.classList.remove('dragging');
+                    dragSlideEl = null;
+                    reorderSlideFrames(from, targetIdx);
+                });
+            }
+
             frames.forEach((fid, idx) => {
                 const th = mk('div', 'slide-thumb' + (idx === curFrameIdx ? ' active' : ''));
+                if (lastMovedSlideFid === fid) {
+                    th.classList.add('just-moved');
+                    lastMovedSlideFid = null;
+                }
                 th.draggable = !viewOnly;
                 th.title = viewOnly ? `Slide ${idx + 1}` : `Slide ${idx + 1} (Klik untuk lihat · Seret untuk ubah urutan)`;
                 const tImg = mk('img');
@@ -2033,30 +2188,20 @@ function openDetail(id) {
                 if (!viewOnly) {
                     th.addEventListener('dragstart', e => {
                         dragSlideIdx = idx;
+                        dragSlideEl = th;
                         e.dataTransfer.effectAllowed = 'move';
                         e.dataTransfer.setData('text/plain', String(idx));
-                        setTimeout(() => th.classList.add('dragging'));
+                        setTimeout(() => {
+                            th.classList.add('dragging');
+                            strip.classList.add('drag-active');
+                        });
                     });
                     th.addEventListener('dragend', () => {
                         dragSlideIdx = null;
+                        dragSlideEl = null;
                         th.classList.remove('dragging');
-                        strip.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target'));
-                    });
-                    th.addEventListener('dragover', e => {
-                        if (dragSlideIdx == null || dragSlideIdx === idx) return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        th.classList.add('drop-target');
-                    });
-                    th.addEventListener('dragleave', () => th.classList.remove('drop-target'));
-                    th.addEventListener('drop', e => {
-                        th.classList.remove('drop-target');
-                        if (dragSlideIdx == null || dragSlideIdx === idx) return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const from = dragSlideIdx;
-                        dragSlideIdx = null;
-                        reorderSlideFrames(from, idx);
+                        strip.classList.remove('drag-active');
+                        smarker.remove();
                     });
 
                     const delB = mk('button', 's-del', '×');
@@ -2068,10 +2213,7 @@ function openDetail(id) {
                         if (idx === 0) {
                             const nextPrimary = frames[1];
                             const restSlides = frames.slice(2);
-                            const tOwner = state.tiers.find(t => t.items.includes(curPrimaryId));
-                            const listArr = tOwner ? tOwner.items : state.pool;
-                            const pos = listArr.indexOf(curPrimaryId);
-                            if (pos !== -1) listArr[pos] = nextPrimary;
+                            replaceItemIdEverywhere(curPrimaryId, nextPrimary);
                             if (state.props[curPrimaryId]) {
                                 state.props[nextPrimary] = state.props[curPrimaryId];
                                 delete state.props[curPrimaryId];
@@ -2097,10 +2239,9 @@ function openDetail(id) {
                 th.addEventListener('click', () => {
                     curFrameIdx = idx;
                     renderLeftMedia(curPrimaryId, true);
-                    const tileEl = itemEls.get(curPrimaryId);
-                    if (tileEl) {
+                    getItemEls(curPrimaryId).forEach(tileEl => {
                         transitionTileSlide(tileEl, fid, idx, frames.length);
-                    }
+                    });
                 });
                 strip.appendChild(th);
             });
@@ -2142,12 +2283,92 @@ function openDetail(id) {
         }
     });
 
+    function renderLinksBar(cur) {
+        const linkedTiers = tiersOfItem(cur);
+        linksBar.replaceChildren();
+        if (viewOnly && linkedTiers.length <= 1) {
+            linksBar.hidden = true;
+            return;
+        }
+        linksBar.hidden = false;
+        linksBar.appendChild(mk('span', 'dlinks-lbl', linkedTiers.length > 1 ? '🔗 Tertaut di:' : '🔗 Tautan tier:'));
+
+        linkedTiers.forEach(t => {
+            const chip = mk('span', 'dlink-chip' + (t.id === activeZoneId ? ' is-cur' : '') + (viewOnly ? ' clickable' : ''));
+            const dot = mk('span', 'dlink-dot');
+            dot.style.background = t.color;
+            chip.append(dot, mk('span', '', t.name));
+
+            if (viewOnly) {
+                chip.title = `Loncat ke salinan di Tier ${t.name}`;
+                chip.addEventListener('click', () => {
+                    if (t.collapsed) { t.collapsed = false; render(); }
+                    end();
+                    setTimeout(() => {
+                        const targetEl = itemEls.get(itemKey(t.id, cur));
+                        if (targetEl) {
+                            targetEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            targetEl.classList.remove('link-flash');
+                            void targetEl.offsetWidth;
+                            targetEl.classList.add('link-flash');
+                        }
+                    }, 180);
+                });
+            } else if (linkedTiers.length > 1) {
+                const xB = mk('button', 'dlink-x', '×');
+                xB.type = 'button';
+                xB.title = `Lepas tautan dari Tier ${t.name}`;
+                xB.addEventListener('click', e => {
+                    e.stopPropagation();
+                    pushUndo();
+                    removeFromZone(t.id, cur);
+                    if (activeZoneId === t.id) {
+                        const rem = tiersOfItem(cur);
+                        activeZoneId = rem[0] ? rem[0].id : 'pool';
+                    }
+                    afterChange();
+                    show(false);
+                });
+                chip.appendChild(xB);
+            }
+            linksBar.appendChild(chip);
+        });
+
+        if (!viewOnly) {
+            const available = state.tiers.filter(t => !t.items.includes(cur));
+            if (available.length) {
+                const addSel = mk('select', 'dlink-add-sel');
+                const ph = mk('option', '', '+ Tautkan ke tier…');
+                ph.value = '';
+                addSel.appendChild(ph);
+                available.forEach(t => {
+                    const o = mk('option', '', t.name);
+                    o.value = t.id;
+                    addSel.appendChild(o);
+                });
+                addSel.addEventListener('change', () => {
+                    const tid = addSel.value;
+                    if (!tid) return;
+                    pushUndo();
+                    linkItemToTier(cur, tid);
+                    if (!activeZoneId || activeZoneId === 'pool') activeZoneId = tid;
+                    lastDroppedId = cur;
+                    afterChange();
+                    show(false);
+                });
+                linksBar.appendChild(addSel);
+            }
+        }
+    }
+
     function show(animateImg = false) {
         order = getOrder();
         if (i >= order.length) i = Math.max(0, order.length - 1);
         pushedUndoForCur = false;
         const cur = order[i];
-        const tier = state.tiers.find(t => t.items.includes(cur));
+        const linkedTiers = tiersOfItem(cur);
+        const tier = (activeZoneId && linkedTiers.find(t => t.id === activeZoneId)) || linkedTiers[0] || null;
+        activeZoneId = tier ? tier.id : 'pool';
 
         if (animateImg && !cropMode) {
             renderLeftMedia(cur, true);
@@ -2155,11 +2376,12 @@ function openDetail(id) {
             renderLeftMedia(cur, false);
         }
 
-        where.textContent = `${tier ? 'Tier ' + tier.name : 'Inventaris'} · ${i + 1}/${order.length}`;
+        const linkSuffix = linkedTiers.length > 1 ? ` (+${linkedTiers.length - 1} tertaut)` : '';
+        where.textContent = `${tier ? 'Tier ' + tier.name + linkSuffix : 'Inventaris'} · ${i + 1}/${order.length}`;
 
         moveWrap.replaceChildren();
         if (!viewOnly) {
-            const lbl = mk('span', '', 'Pindah:');
+            const lbl = mk('span', '', linkedTiers.length > 1 ? 'Pindah ini:' : 'Pindah:');
             const sel = mk('select');
             state.tiers.forEach((t, idx) => {
                 const o = mk('option', '', `${idx + 1}. ${t.name}`);
@@ -2173,16 +2395,25 @@ function openDetail(id) {
             sel.appendChild(poolOpt);
 
             sel.addEventListener('change', () => {
+                const targetZone = sel.value;
                 pushUndo();
-                removeEverywhere(cur);
-                listOf(sel.value).push(cur);
+                if (targetZone === 'pool') {
+                    removeEverywhere(cur);
+                    state.pool.push(cur);
+                    activeZoneId = 'pool';
+                } else {
+                    if (activeZoneId && activeZoneId !== targetZone) removeFromZone(activeZoneId, cur);
+                    linkItemToTier(cur, targetZone);
+                    activeZoneId = targetZone;
+                }
                 lastDroppedId = cur;
                 afterChange();
-                const newTier = state.tiers.find(t => t.id === sel.value);
-                where.textContent = `${newTier ? 'Tier ' + newTier.name : 'Inventaris'} · ${i + 1}/${order.length}`;
+                show(false);
             });
             moveWrap.append(lbl, sel);
         }
+
+        renderLinksBar(cur);
 
         body.replaceChildren();
         foot.replaceChildren();
@@ -2210,12 +2441,11 @@ function openDetail(id) {
                 ensureUndoOnce();
                 if (nextProps.length) state.props[cur] = nextProps;
                 else delete state.props[cur];
-                const itemEl = itemEls.get(cur);
-                if (itemEl) {
+                getItemEls(cur).forEach(itemEl => {
                     itemEl.classList.toggle('has-props', hasProps(cur));
                     const cap = itemEl.querySelector('.item-cap');
                     if (cap) cap.textContent = itemCaptionText(cur);
-                }
+                });
                 applySearch();
                 saveSoon();
                 savedPill.classList.add('on');
@@ -2243,11 +2473,10 @@ function openDetail(id) {
             if (nextSlide >= 0 && nextSlide < frames.length) {
                 curFrameIdx = nextSlide;
                 renderLeftMedia(curPrimaryId, true);
-                const tileEl = itemEls.get(curPrimaryId);
-                if (tileEl) {
+                getItemEls(curPrimaryId).forEach(tileEl => {
                     const fid = frames[curFrameIdx];
                     transitionTileSlide(tileEl, fid, curFrameIdx, frames.length);
-                }
+                });
                 return;
             }
         }
@@ -2259,6 +2488,7 @@ function openDetail(id) {
         }
         i = (i + step + order.length) % order.length;
         const nextPrimaryId = order[i];
+        activeZoneId = null;
         const nextFrames = getFrames(nextPrimaryId);
         curFrameIdx = step < 0 && !skipSlides ? Math.max(0, nextFrames.length - 1) : 0;
         show(true);
@@ -2792,7 +3022,8 @@ const matchId = id => {
 };
 function applySearch() {
     const active = filterEmptyProps || !!searchQ;
-    itemEls.forEach((el, id) => {
+    itemEls.forEach(el => {
+        const id = el.dataset.id;
         const hit = active && matchId(id);
         el.classList.toggle('hit', hit);
         el.classList.toggle('dim', active && !hit);
@@ -2804,7 +3035,8 @@ function applySearch() {
         row.classList.toggle('hit', n > 0 && !!tier.collapsed);
         row.querySelector('.count').textContent = `${tier.items.length} gambar` + (active ? ` · ${n} ${filterEmptyProps ? 'belum diisi' : 'cocok'}` : '');
     });
-    const total = active ? [...state.pool, ...state.tiers.flatMap(t => t.items)].filter(matchId).length : 0;
+    const uniqueAll = [...new Set([...state.pool, ...state.tiers.flatMap(t => t.items)])];
+    const total = active ? uniqueAll.filter(matchId).length : 0;
     if (filterEmptyProps) {
         document.getElementById('searchInfo').textContent = total ? `${total} belum diisi` : 'semua sudah diisi!';
     } else {
@@ -2818,33 +3050,182 @@ function jumpNext() {
     els[hitCursor].scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+// ---------- Visualisasi Benang Emas (Gold Thread) untuk Linked Item ----------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const linkThreadsSvg = document.createElementNS(SVG_NS, 'svg');
+linkThreadsSvg.id = 'linkThreadsSvg';
+linkThreadsSvg.setAttribute('class', 'link-threads-svg');
+linkThreadsSvg.setAttribute('aria-hidden', 'true');
+linkThreadsSvg.innerHTML = `<defs>
+  <linearGradient id="linkGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#fff4b8"/>
+    <stop offset="50%" stop-color="#f6c94c"/>
+    <stop offset="100%" stop-color="#d89216"/>
+  </linearGradient>
+</defs><g class="link-threads-layer"></g>`;
+document.body.appendChild(linkThreadsSvg);
+const linkThreadsLayer = linkThreadsSvg.querySelector('.link-threads-layer');
+const linkEdgeLayer = mk('div', 'link-edge-layer');
+linkEdgeLayer.setAttribute('aria-hidden', 'true');
+document.body.appendChild(linkEdgeLayer);
+
+let activeLinkHover = null;
+let linkThreadRaf = null;
+
+function clearLinkDragUI() {
+    document.querySelectorAll('.zone.link-over').forEach(z => z.classList.remove('link-over'));
+    marker.classList.remove('link-mode');
+}
+
+function hideLinkThreads() {
+    activeLinkHover = null;
+    if (linkThreadRaf) { cancelAnimationFrame(linkThreadRaf); linkThreadRaf = null; }
+    linkThreadsLayer.replaceChildren();
+    linkEdgeLayer.replaceChildren();
+    document.querySelectorAll('.item.link-hovered').forEach(x => x.classList.remove('link-hovered', 'link-origin'));
+    document.querySelectorAll('.tier.link-tier-glow').forEach(x => x.classList.remove('link-tier-glow'));
+}
+
+function drawLinkThreads() {
+    linkThreadRaf = null;
+    linkThreadsLayer.replaceChildren();
+    linkEdgeLayer.replaceChildren();
+    document.querySelectorAll('.item.link-hovered').forEach(x => x.classList.remove('link-hovered', 'link-origin'));
+    document.querySelectorAll('.tier.link-tier-glow').forEach(x => x.classList.remove('link-tier-glow'));
+
+    if (!activeLinkHover || dragId || dragTierId || document.querySelector('.mback')) return;
+    const { id, originEl } = activeLinkHover;
+    if (!originEl || !originEl.isConnected) { activeLinkHover = null; return; }
+    const linkedTiers = tiersOfItem(id);
+    if (linkedTiers.length <= 1) return;
+
+    const oRect = originEl.getBoundingClientRect();
+    if (oRect.width === 0 || oRect.height === 0) return;
+    const x1 = oRect.left + oRect.width / 2;
+    const y1 = oRect.top + oRect.height / 2;
+    originEl.classList.add('link-hovered', 'link-origin');
+
+    const headerEl = document.getElementById('appHeader');
+    const topSafe = (headerEl ? headerEl.getBoundingClientRect().bottom : 54) + 12;
+    const botSafe = innerHeight - 24;
+
+    const svgEl = (tag, attrs) => {
+        const n = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+        return n;
+    };
+
+    linkedTiers.forEach((t, idx) => {
+        if (t.id === originEl.dataset.zone) return;
+        const rowEl = rowEls.get(t.id);
+        let targetEl = null;
+        if (t.collapsed) {
+            if (rowEl) {
+                rowEl.classList.add('link-tier-glow');
+                targetEl = rowEl.querySelector('.label');
+            }
+        } else {
+            targetEl = itemEls.get(itemKey(t.id, id));
+            if (targetEl) targetEl.classList.add('link-hovered');
+        }
+        if (!targetEl) return;
+
+        const r = targetEl.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        let x2 = r.left + r.width / 2;
+        let y2 = r.top + r.height / 2;
+        let offDir = 0;
+        if (r.bottom < topSafe) {
+            offDir = -1;
+            y2 = topSafe + 4;
+            x2 = Math.min(innerWidth - 90, Math.max(90, x2));
+        } else if (r.top > botSafe) {
+            offDir = 1;
+            y2 = botSafe;
+            x2 = Math.min(innerWidth - 90, Math.max(90, x2));
+        }
+
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        // Lengkungkan benang emas secara elegan agar tidak tumpang tindih atau kaku
+        const curveSign = (dx >= 0 ? 1 : -1) * (idx % 2 === 0 ? 1 : -1);
+        const bow = Math.min(120, Math.max(38, dist * 0.24)) * curveSign;
+        const cx1 = x1 + dx * 0.28 + bow;
+        const cy1 = y1 + dy * 0.28;
+        const cx2 = x2 - dx * 0.28 + bow * 0.6;
+        const cy2 = y2 - dy * 0.28;
+        const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+
+        linkThreadsLayer.append(
+            svgEl('path', { d, class: 'link-thread-glow' }),
+            svgEl('path', { d, class: 'link-thread-line' }),
+            svgEl('path', { d, class: 'link-thread-spark' }),
+            svgEl('circle', { cx: x1.toFixed(1), cy: y1.toFixed(1), r: 4.5, class: 'link-thread-dot' }),
+            svgEl('circle', { cx: x2.toFixed(1), cy: y2.toFixed(1), r: 4.5, class: 'link-thread-dot' })
+        );
+
+        if (offDir !== 0) {
+            const tag = mk('div', 'link-edge-tag', `${offDir < 0 ? '↑' : '↓'} ${t.name}`);
+            tag.style.left = `${x2}px`;
+            tag.style.top = offDir < 0 ? `${topSafe + 10}px` : `${botSafe - 30}px`;
+            linkEdgeLayer.appendChild(tag);
+        }
+    });
+}
+
+function showLinkThreads(id, originEl) {
+    if (!isItemLinked(id)) { hideLinkThreads(); return; }
+    activeLinkHover = { id, originEl };
+    if (!linkThreadRaf) linkThreadRaf = requestAnimationFrame(drawLinkThreads);
+}
+
+const scheduleLinkThreadUpdate = () => {
+    if (activeLinkHover && !linkThreadRaf) linkThreadRaf = requestAnimationFrame(drawLinkThreads);
+};
+window.addEventListener('scroll', scheduleLinkThreadUpdate, { passive: true });
+window.addEventListener('resize', scheduleLinkThreadUpdate, { passive: true });
+
 const itemEls = new Map();
 const rowEls = new Map();
 
-function makeItem(id) {
-    let el = itemEls.get(id);
+function makeItem(id, zoneId) {
+    const key = itemKey(zoneId, id);
+    let el = itemEls.get(key);
     if (!el) {
         el = document.createElement('div');
         el.className = 'item';
-        el.innerHTML = '<img alt=""><span class="slide-badge" hidden></span><span class="item-cap"></span><button class="del" type="button" title="Hapus">×</button>';
+        el.dataset.id = id;
+        el.dataset.zone = zoneId;
+        el.innerHTML = '<img alt=""><span class="slide-badge" hidden></span><span class="link-badge" hidden title="Linked item (tertaut di beberapa tier)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span class="item-cap"></span><button class="del" type="button" title="Hapus">×</button>';
         el.addEventListener('dragstart', e => {
             if (viewOnly) { e.preventDefault(); return; }
+            hideTip();
+            hideLinkThreads();
             dragId = id;
-            e.dataTransfer.effectAllowed = 'move';
+            dragSourceZone = el.dataset.zone;
+            e.dataTransfer.effectAllowed = 'copyMove';
             e.dataTransfer.setData('text/plain', id);
             setTimeout(() => el.classList.add('dragging'));
         });
         el.addEventListener('dragend', () => {
             dragId = null;
+            dragSourceZone = null;
+            clearLinkDragUI();
             stopAutoScroll();
             render();
         });
-        el.addEventListener('dragstart', hideTip);
-        el.addEventListener('mouseenter', e => showTip(id, e));
+        el.addEventListener('mouseenter', e => {
+            showTip(id, e);
+            if (isItemLinked(id)) showLinkThreads(id, el);
+        });
         el.addEventListener('mousemove', e => { if (tip.style.display === 'block') moveTip(e); });
-        el.addEventListener('mouseleave', hideTip);
-        el.addEventListener('click', e => { if (!e.target.closest('.del')) openDetail(id); });
-        el.querySelector('.del').addEventListener('click', () => deleteImage(id));
+        el.addEventListener('mouseleave', () => {
+            hideTip();
+            hideLinkThreads();
+        });
+        el.addEventListener('click', e => { if (!e.target.closest('.del')) openDetail(id, el.dataset.zone); });
+        el.querySelector('.del').addEventListener('click', () => deleteImage(id, el.dataset.zone));
 
         // Tahan Shift saat drag ke gambar lain = gabung jadi 1 item slideshow!
         el.addEventListener('dragover', e => {
@@ -2864,11 +3245,13 @@ function makeItem(id) {
             if (viewOnly || dragTierId || !e.shiftKey || dragId === id) return;
             e.preventDefault();
             e.stopPropagation();
+            clearLinkDragUI();
             stopAutoScroll();
             pushUndo();
             if (dragId) {
                 mergeItemIntoSlideshow(id, dragId);
                 dragId = null;
+                dragSourceZone = null;
             } else if (e.dataTransfer.files && e.dataTransfer.files.length) {
                 const newIds = await storeFilesAsImages(e.dataTransfer.files);
                 if (newIds.length) {
@@ -2880,15 +3263,22 @@ function makeItem(id) {
             afterChange();
         });
 
-        itemEls.set(id, el);
+        itemEls.set(key, el);
     }
+    el.dataset.zone = zoneId;
     el.draggable = !viewOnly;
-    el.querySelector('.del').hidden = viewOnly;
+    const delBtn = el.querySelector('.del');
+    const linked = isItemLinked(id);
+    delBtn.hidden = viewOnly;
+    delBtn.title = linked ? 'Lepas tautan dari tier ini' : 'Hapus';
     el.classList.remove('dragging', 'merge-target');
+
+    const linkBadge = el.querySelector('.link-badge');
+    if (linkBadge) linkBadge.hidden = !linked;
 
     const frames = getFrames(id);
     const fid = activeFrameId(id);
-    const img = el.querySelector('img');
+    const img = el.querySelector('img:not(.slide-ghost)');
     if (state.images[fid] && img.getAttribute('src') !== state.images[fid].url) {
         img.src = state.images[fid].url;
     }
@@ -2918,8 +3308,8 @@ function makeItem(id) {
     return el;
 }
 
-function syncItems(zone, ids) {
-    const want = ids.map(makeItem), keep = new Set(want);
+function syncItems(zone, ids, zoneId) {
+    const want = ids.map(id => makeItem(id, zoneId)), keep = new Set(want);
     [...zone.children].forEach(ch => { if (!keep.has(ch)) ch.remove(); });
     want.forEach((el, i) => { if (zone.children[i] !== el) zone.insertBefore(el, zone.children[i] || null); });
 }
@@ -3007,36 +3397,62 @@ function wireZone(zoneEl, zoneId) {
         if (hasExternalFiles(e.dataTransfer)) dragTierId = null;
         if (dragTierId) return;
         e.preventDefault();
-        zoneEl.classList.add('over');
+        const isLinkMode = !!(e.altKey && dragId && zoneId !== 'pool' && dragSourceZone && dragSourceZone !== 'pool' && dragSourceZone !== zoneId);
+        zoneEl.classList.toggle('over', !isLinkMode);
+        zoneEl.classList.toggle('link-over', isLinkMode);
+        marker.classList.toggle('link-mode', isLinkMode);
         placeMarker(zoneEl, e.clientX, e.clientY);
     });
     zoneEl.addEventListener('dragleave', e => {
-        if (!zoneEl.contains(e.relatedTarget)) { zoneEl.classList.remove('over'); marker.remove(); }
+        if (!zoneEl.contains(e.relatedTarget)) {
+            zoneEl.classList.remove('over', 'link-over');
+            marker.classList.remove('link-mode');
+            marker.remove();
+        }
     });
     zoneEl.addEventListener('drop', async e => {
         if (viewOnly) return;
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             dragTierId = null;
             dragId = null;
+            dragSourceZone = null;
         }
         if (dragTierId) return;
         e.preventDefault();
         e.stopPropagation();
         stopAutoScroll();
-        zoneEl.classList.remove('over');
+        zoneEl.classList.remove('over', 'link-over');
+        marker.classList.remove('link-mode');
         dock.classList.remove('dock-over');
         const index = markerIndex(zoneEl);
         marker.remove();
         pushUndo();
         if (dragId) {
-            removeEverywhere(dragId);
-            listOf(zoneId).splice(index, 0, dragId);
+            const isAltLink = !!(e.altKey && zoneId !== 'pool' && dragSourceZone && dragSourceZone !== 'pool' && dragSourceZone !== zoneId);
+            if (isAltLink) {
+                // Alt + Drag: tautkan item ke tier tujuan tanpa menghapus dari tier asal
+                linkItemToTier(dragId, zoneId, index);
+            } else if (zoneId === 'pool') {
+                if (dragSourceZone && dragSourceZone !== 'pool' && tiersOfItem(dragId).length > 1) {
+                    // Jika item masih tertaut di tier lain, seret ke inventaris hanya melepas salinan dari tier asal
+                    removeFromZone(dragSourceZone, dragId);
+                } else {
+                    removeEverywhere(dragId);
+                    state.pool.splice(index, 0, dragId);
+                }
+            } else {
+                // Pindah normal: hanya pindahkan salinan dari dragSourceZone (jangan hapus salinan tertaut di tier lain!)
+                if (dragSourceZone) removeFromZone(dragSourceZone, dragId);
+                else removeEverywhere(dragId);
+                linkItemToTier(dragId, zoneId, index);
+            }
             lastDroppedId = dragId;
         } else if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             statusEl.textContent = 'Menyimpan…';
             await addFiles(e.dataTransfer.files, zoneId, index);
         }
         dragId = null;
+        dragSourceZone = null;
         afterChange();
     });
 }
@@ -3052,6 +3468,7 @@ function wireDockFullHitbox() {
         if (dock.classList.contains('closed')) setDock(true);
         dock.classList.add('dock-over');
         poolEl.classList.add('over');
+        marker.classList.remove('link-mode');
         placeMarker(poolEl, e.clientX, e.clientY);
     });
     dock.addEventListener('dragleave', e => {
@@ -3066,6 +3483,7 @@ function wireDockFullHitbox() {
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             dragTierId = null;
             dragId = null;
+            dragSourceZone = null;
         }
         if (dragTierId) return;
         e.preventDefault();
@@ -3073,18 +3491,24 @@ function wireDockFullHitbox() {
         stopAutoScroll();
         dock.classList.remove('dock-over');
         poolEl.classList.remove('over');
+        marker.classList.remove('link-mode');
         const index = marker.parentElement === poolEl ? markerIndex(poolEl) : state.pool.length;
         marker.remove();
         pushUndo();
         if (dragId) {
-            removeEverywhere(dragId);
-            state.pool.splice(index, 0, dragId);
+            if (dragSourceZone && dragSourceZone !== 'pool' && tiersOfItem(dragId).length > 1) {
+                removeFromZone(dragSourceZone, dragId);
+            } else {
+                removeEverywhere(dragId);
+                state.pool.splice(index, 0, dragId);
+            }
             lastDroppedId = dragId;
         } else if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             statusEl.textContent = 'Menyimpan…';
             await addFiles(e.dataTransfer.files, 'pool', index);
         }
         dragId = null;
+        dragSourceZone = null;
         afterChange();
     });
 }
@@ -3159,9 +3583,14 @@ function applyViewOnlyUI() {
 
 // ---------- Statistik & Informasi Detail Whole Tierlist ----------
 function computeTierlistStats() {
-    const tierItems = state.tiers.flatMap(t => t.items);
+    const tierCounts = new Map();
+    state.tiers.forEach(t => {
+        t.items.forEach(id => tierCounts.set(id, (tierCounts.get(id) || 0) + 1));
+    });
+    const uniqueTierItems = [...tierCounts.keys()];
+    const linkedCount = [...tierCounts.values()].filter(c => c > 1).length;
     const poolItems = state.pool;
-    const allItems = [...tierItems, ...poolItems];
+    const allItems = [...new Set([...uniqueTierItems, ...poolItems])];
     let totalPhotos = 0;
     let multiSlideCount = 0;
     let totalBytes = 0;
@@ -3187,8 +3616,9 @@ function computeTierlistStats() {
     return {
         tiersCount: state.tiers.length,
         totalItems: allItems.length,
-        inTiers: tierItems.length,
+        inTiers: uniqueTierItems.length,
         inPool: poolItems.length,
+        linkedCount,
         totalPhotos,
         multiSlideCount,
         withProps,
@@ -3226,7 +3656,8 @@ function openStatsModal() {
         b.append(mk('strong', '', String(val)), mk('span', '', label));
         grid.appendChild(b);
     }
-    addStat(`${st.totalItems} item`, `${st.inTiers} di tier · ${st.inPool} di inventaris`);
+    const linkNote = st.linkedCount ? ` · ${st.linkedCount} tertaut` : '';
+    addStat(`${st.totalItems} item`, `${st.inTiers} di tier · ${st.inPool} di inventaris${linkNote}`);
     addStat(`${st.totalPhotos} foto`, `${st.multiSlideCount} item punya slideshow`);
     addStat(`${st.withProps} / ${st.totalItems}`, `Sudah diisi properti (${st.withoutProps} belum diisi)`);
     addStat(fmtBytes(st.totalBytes), st.totalPhotos ? `Rata-rata ${fmtBytes(Math.round(st.totalBytes / st.totalPhotos))} / foto` : 'Belum ada foto');
@@ -3293,11 +3724,13 @@ document.getElementById('btnStatsBadge').addEventListener('click', openStatsModa
 
 function render() {
     applyViewOnlyUI();
+    hideLinkThreads();
     const tiersEl = document.getElementById('tiers');
     tmarker.remove();
-    document.querySelectorAll('.zone.over').forEach(z => z.classList.remove('over'));
+    document.querySelectorAll('.zone.over, .zone.link-over').forEach(z => z.classList.remove('over', 'link-over'));
     const live = new Set(state.tiers.map(t => t.id));
     rowEls.forEach((row, id) => { if (!live.has(id)) { row.remove(); rowEls.delete(id); } });
+    const activeKeys = new Set();
     state.tiers.forEach((tier, i) => {
         let row = rowEls.get(tier.id);
         if (!row) { row = makeRow(tier.id); rowEls.set(tier.id, row); }
@@ -3313,12 +3746,20 @@ function render() {
         label.querySelector('.tgear').hidden = viewOnly;
         label.querySelector('.thandle').hidden = viewOnly;
         label.querySelector('.tfold').textContent = tier.collapsed ? '▸' : '▾';
-        syncItems(row.lastElementChild, tier.collapsed ? [] : tier.items);
+        const visibleIds = tier.collapsed ? [] : tier.items;
+        visibleIds.forEach(id => activeKeys.add(itemKey(tier.id, id)));
+        syncItems(row.lastElementChild, visibleIds, tier.id);
         if (tiersEl.children[i] !== row) tiersEl.insertBefore(row, tiersEl.children[i] || null);
     });
-    syncItems(document.getElementById('pool'), state.pool);
-    const activePrimaryIds = new Set([...state.pool, ...state.tiers.flatMap(t => t.items)]);
-    itemEls.forEach((el, id) => { if (!activePrimaryIds.has(id) || !(id in state.images)) { el.remove(); itemEls.delete(id); } });
+    state.pool.forEach(id => activeKeys.add(itemKey('pool', id)));
+    syncItems(document.getElementById('pool'), state.pool, 'pool');
+    itemEls.forEach((el, key) => {
+        const id = el.dataset.id;
+        if (!activeKeys.has(key) || !(id in state.images)) {
+            el.remove();
+            itemEls.delete(key);
+        }
+    });
     document.getElementById('dockCount').textContent = state.pool.length ? `(${state.pool.length})` : '';
     renderStatsBadge();
     applySearch();

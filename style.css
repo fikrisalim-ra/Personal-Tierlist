@@ -760,6 +760,12 @@ h1 a {
   outline-offset: -4px;
 }
 
+.zone.link-over {
+  background: rgba(246, 201, 76, 0.1) !important;
+  outline: 2px dashed #f6c94c !important;
+  outline-offset: -4px;
+}
+
 .item {
   position: relative;
   width: var(--tile-w);
@@ -850,6 +856,140 @@ h1 a {
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent), 0 0 0 2px rgba(0, 0, 0, 0.65);
   pointer-events: none;
+}
+
+/* Badge indikator Linked Item (muncul di beberapa tier) */
+.link-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(12, 16, 28, 0.88);
+  border: 1px solid rgba(246, 201, 76, 0.72);
+  color: #f6c94c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 8px rgba(246, 201, 76, 0.3);
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.16s var(--ease-spring);
+}
+
+.link-badge[hidden] {
+  display: none !important;
+}
+
+body:not(.view-only) .item:hover .link-badge {
+  opacity: 0;
+  transform: scale(0.75);
+}
+
+/* Highlight emas pada semua salinan Linked Item saat di-hover */
+.item.link-hovered {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58), 0 0 0 2.5px #f6c94c, 0 0 20px rgba(246, 201, 76, 0.62) !important;
+  z-index: 6 !important;
+}
+
+.item.link-hovered.link-origin {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 0 2.5px #ffe58a, 0 0 26px rgba(246, 201, 76, 0.8) !important;
+  z-index: 7 !important;
+}
+
+.item.link-flash {
+  animation: linkGoldFlash 1.1s ease-out;
+}
+
+@keyframes linkGoldFlash {
+  0%, 25% {
+    box-shadow: 0 0 0 3px #ffe58a, 0 0 28px rgba(246, 201, 76, 0.9);
+    transform: scale(1.07);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(246, 201, 76, 0);
+    transform: scale(1);
+  }
+}
+
+.tier.link-tier-glow .label {
+  box-shadow: inset 0 0 0 2.5px #f6c94c, 0 0 20px rgba(246, 201, 76, 0.45);
+}
+
+/* Lapisan SVG Benang Emas (Gold Thread) antar Linked Item */
+.link-threads-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 45;
+  overflow: visible;
+}
+
+.link-thread-glow {
+  fill: none;
+  stroke: rgba(246, 201, 76, 0.36);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: blur(3px);
+}
+
+.link-thread-line {
+  fill: none;
+  stroke: url(#linkGoldGrad);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.95;
+}
+
+.link-thread-spark {
+  fill: none;
+  stroke: #fff6c8;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 10 26;
+  animation: goldThreadFlow 1.35s linear infinite;
+  opacity: 0.9;
+}
+
+@keyframes goldThreadFlow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.link-thread-dot {
+  fill: #ffe896;
+  stroke: #d49419;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px rgba(246, 201, 76, 0.9));
+}
+
+.link-edge-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 46;
+}
+
+.link-edge-tag {
+  position: fixed;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(14, 18, 30, 0.94);
+  border: 1px solid rgba(246, 201, 76, 0.75);
+  color: #ffe58a;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(246, 201, 76, 0.28);
 }
 
 /* Badge jumlah gambar jika 1 item berisi slideshow (2+ gambar) */
@@ -945,6 +1085,11 @@ body.show-item-labels .item.has-props::after {
   box-shadow: 0 0 12px var(--accent);
   pointer-events: none;
   flex: none;
+}
+
+.marker.link-mode {
+  background: #f6c94c;
+  box-shadow: 0 0 14px rgba(246, 201, 76, 0.9);
 }
 
 .item.dim {
@@ -1582,7 +1727,7 @@ body.view-only .dmedia-bar {
   color: #fff;
 }
 
-/* Daftar thumbnail frame slideshow */
+/* Daftar thumbnail frame slideshow (drag & drop smooth dengan marker biru seperti properti) */
 .slides-strip {
   height: 68px;
   display: flex;
@@ -1590,7 +1735,26 @@ body.view-only .dmedia-bar {
   gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 2px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+.slides-strip.drag-active {
+  background: rgba(77, 141, 255, 0.08);
+  border-color: rgba(77, 141, 255, 0.4);
+  box-shadow: inset 0 0 14px rgba(77, 141, 255, 0.12);
+}
+
+.smarker {
+  width: 3px;
+  height: 54px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent), 0 0 4px #fff;
+  flex: none;
+  pointer-events: none;
 }
 
 .slide-thumb {
@@ -1603,7 +1767,7 @@ body.view-only .dmedia-bar {
   background: var(--panel3);
   border: 2px solid transparent;
   cursor: grab;
-  transition: transform 0.16s var(--ease-spring), border-color 0.15s, opacity 0.15s;
+  transition: transform 0.18s var(--ease-spring), border-color 0.15s, opacity 0.15s, box-shadow 0.18s;
 }
 
 .slide-thumb:active {
@@ -1611,13 +1775,26 @@ body.view-only .dmedia-bar {
 }
 
 .slide-thumb.dragging {
-  opacity: 0.35;
+  opacity: 0.34;
   transform: scale(0.92);
 }
 
-.slide-thumb.drop-target {
-  border-color: var(--success);
-  transform: scale(1.06);
+.slide-thumb.just-moved {
+  animation: slideThumbMoved 0.45s var(--ease-spring);
+}
+
+@keyframes slideThumbMoved {
+  0% {
+    transform: scale(0.84);
+    box-shadow: 0 0 0 2px var(--accent), 0 0 16px var(--accent-glow);
+  }
+  60% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 2px #7cb3ff, 0 0 18px var(--accent-glow);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .slide-thumb:hover {
@@ -1749,7 +1926,25 @@ body.view-only .dmedia-bar {
   flex-direction: column;
 }
 
-/* Info ukuran file di dalam tooltip hover (.tip) */
+/* Info ukuran file & tautan Linked Item di dalam tooltip hover (.tip) */
+.tip-links {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(246, 201, 76, 0.22);
+  font-size: 11.5px;
+  color: #ffe58a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tip-links:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .tip-meta {
   margin-top: 8px;
   padding-top: 6px;
@@ -1876,6 +2071,165 @@ body.view-only .dmedia-bar {
   padding: 3px 8px;
   font-size: 12px;
   background: var(--panel-inner);
+}
+
+/* Bar Tautan Tier (Linked Item) di dalam Pop-up Detail */
+.dlinks-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  background: rgba(15, 22, 39, 0.75);
+  border: 1px solid rgba(246, 201, 76, 0.22);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.dlinks-bar[hidden] {
+  display: none !important;
+}
+
+.dlinks-lbl {
+  color: #f6c94c;
+  font-weight: 600;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 2px;
+}
+
+.dlink-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dlink-chip.is-cur {
+  border-color: rgba(246, 201, 76, 0.55);
+  background: rgba(246, 201, 76, 0.12);
+}
+
+.dlink-chip.clickable {
+  cursor: pointer;
+}
+
+.dlink-chip.clickable:hover {
+  border-color: #f6c94c;
+  background: rgba(246, 201, 76, 0.16);
+}
+
+.dlink-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dlink-x {
+  width: 15px;
+  height: 15px;
+  margin-left: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, color 0.14s;
+}
+
+.dlink-x:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.dlink-add-sel {
+  width: auto !important;
+  max-width: 150px;
+  padding: 2px 8px !important;
+  font-size: 11.5px !important;
+  background: var(--panel3) !important;
+  border: 1px dashed rgba(246, 201, 76, 0.4) !important;
+  color: #ffe58a !important;
+  border-radius: 999px !important;
+  cursor: pointer;
+}
+
+/* Kartu penghubung PE-Lab di dalam pop-up Bantuan (?) */
+.help-pelab {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(22, 34, 60, 0.85), rgba(13, 20, 36, 0.92));
+  border: 1px solid rgba(77, 141, 255, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.18s var(--ease-spring), border-color 0.18s, box-shadow 0.18s;
+}
+
+.help-pelab:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 16px rgba(77, 141, 255, 0.16);
+}
+
+.help-pelab img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  flex: none;
+}
+
+.help-pelab-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.help-pelab-text strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.help-pelab-text span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.help-pelab-cta {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(77, 141, 255, 0.16);
+  border: 1px solid rgba(77, 141, 255, 0.35);
+  color: #8cc0ff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
 }
 
 .dprops {
