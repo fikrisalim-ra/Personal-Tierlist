@@ -547,6 +547,10 @@ section h2 {
   align-items: center;
 }
 
+.demo-row.reverse {
+  grid-template-columns: 0.92fr 1.18fr;
+}
+
 .demo-row.reverse .demo-media {
   order: 2;
 }
@@ -1103,27 +1107,28 @@ summary::-webkit-details-marker {
   display: none;
 }
 
+/* Ikon + geometris murni (bukan font) agar anchor point tepat di tengah 100% saat berputar jadi × */
 summary::after {
-  content: "+";
+  content: "";
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(77, 141, 255, 0.1);
+  background-color: rgba(77, 141, 255, 0.1);
+  background-image:
+    linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor);
+  background-size: 10px 2px, 2px 10px;
+  background-position: center, center;
+  background-repeat: no-repeat;
   border: 1px solid rgba(77, 141, 255, 0.22);
   color: var(--accent);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: none;
-  transition: transform 0.28s var(--ease-spring), background 0.2s, border-color 0.2s, color 0.2s;
+  transition: transform 0.28s var(--ease-spring), background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
 details[open]:not(.is-closing) summary::after {
   transform: rotate(45deg);
-  background: rgba(77, 141, 255, 0.2);
+  background-color: rgba(77, 141, 255, 0.2);
   border-color: rgba(77, 141, 255, 0.45);
   color: #fff;
 }
@@ -1306,7 +1311,8 @@ details p {
 }
 
 @media (max-width: 820px) {
-  .demo-row {
+  .demo-row,
+  .demo-row.reverse {
     grid-template-columns: 1fr;
     gap: 20px;
   }
